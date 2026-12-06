@@ -6,6 +6,7 @@ import { cacheTags } from "@/lib/cache-tags";
 import {
   CIRCUIT_PARTNERS,
   CIRCUIT_STATS,
+  CONTACT_CHANNELS,
   HERO_IMAGES,
   MISSION,
   MISSION_LINES,
@@ -94,6 +95,16 @@ function blockPayload<T>(blocks: { key: string; payload: unknown }[], key: strin
   return (block?.payload as T | undefined) ?? fallback;
 }
 
+function contactChannelsFromBlocks(
+  blocks: { key: string; payload: unknown }[],
+): ContactChannel[] {
+  const payload = blocks.find((item) => item.key === "contact_channels")?.payload;
+  if (Array.isArray(payload) && payload.length > 0) {
+    return payload as ContactChannel[];
+  }
+  return CONTACT_CHANNELS;
+}
+
 export async function getHomePageContent(): Promise<HomePageContent> {
   "use cache";
   cacheTag(cacheTags.home, cacheTags.site, cacheTags.competitions, cacheTags.partners);
@@ -144,7 +155,7 @@ export async function getHomePageContent(): Promise<HomePageContent> {
     }),
     partners: blockPayload(blockRows, "partners", CIRCUIT_PARTNERS),
     editorialNews: blockPayload(blockRows, "editorial_news", []),
-    contactChannels: blockPayload(blockRows, "contact_channels", []),
+    contactChannels: contactChannelsFromBlocks(blockRows),
     competitions: competitionRows,
   };
 }

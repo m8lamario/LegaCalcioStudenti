@@ -351,8 +351,43 @@ export const NATIONAL_FINALS = {
     "Format, criteri di qualificazione, date e regolamento non sono ancora pubblicati: compariranno su questa pagina quando saranno definiti.",
 } as const;
 
-/** Recapiti ufficiali. Vuoto finché non sono presenti nel progetto. */
-export const CONTACT_CHANNELS: ContactChannel[] = [];
+export const CONTACT_CHANNELS: ContactChannel[] = [
+  {
+    id: "collaborazioni",
+    label: "Collaborazioni",
+    value: "marketing@estudentsleague.com",
+    href: "mailto:marketing@estudentsleague.com",
+  },
+  {
+    id: "privacy",
+    label: "Privacy",
+    value: "privacy@legacalciostudenti.it",
+    href: "mailto:privacy@legacalciostudenti.it",
+  },
+  {
+    id: "pec",
+    label: "PEC",
+    value: "europeanstudentsleague@legalmail.it",
+    href: "mailto:europeanstudentsleague@legalmail.it",
+  },
+  {
+    id: "sede",
+    label: "Sede",
+    value: "European Students League S.r.l., Corso Vinzaglio 24, 10121 Torino",
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    value: "Scrivici su WhatsApp",
+    href: "https://wa.me/393885857048",
+  },
+  {
+    id: "instagram",
+    label: "Instagram",
+    value: "instagram.com/legacalciostudenti",
+    href: "https://www.instagram.com/legacalciostudenti/",
+  },
+];
 
 export const LOCAL_COMPETITIONS: LocalCompetition[] = [
   {
@@ -435,6 +470,11 @@ export const LOCAL_COMPETITIONS: LocalCompetition[] = [
     mapCallout: { dx: -95, dy: -175 },
   },
 ];
+
+/** Email dell'organizzazione locale: `leonessa-cup` → leonessacup@gmail.com. */
+export function leagueContactEmail(slug: string) {
+  return `${slug.replaceAll("-", "")}@gmail.com`;
+}
 
 export function getLocalCompetition(slug: string) {
   return LOCAL_COMPETITIONS.find((competition) => competition.slug === slug);

@@ -42,6 +42,7 @@ export function sportsOrganizationJsonLd(motto = SITE_MOTTO) {
     image: absoluteUrl(DEFAULT_OG_IMAGE),
     sport: "Soccer",
     email: "privacy@legacalciostudenti.it",
+    sameAs: ["https://www.instagram.com/legacalciostudenti/"],
     address: {
       "@type": "PostalAddress",
       streetAddress: "Corso Vinzaglio 24",
