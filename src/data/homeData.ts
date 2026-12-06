@@ -367,8 +367,8 @@ export const CONTACT_CHANNELS: ContactChannel[] = [
   {
     id: "pec",
     label: "PEC",
-    value: "europeanstudentsleague@legalmail.it",
-    href: "mailto:europeanstudentsleague@legalmail.it",
+    value: "europeanstudentsleaguesrl@legalmail.it",
+    href: "mailto:europeanstudentsleaguesrl@legalmail.it",
   },
   {
     id: "sede",

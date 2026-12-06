@@ -81,7 +81,7 @@ export default function LegalPage() {
           <ul className={styles.list}>
           <li>Segreteria / contratti: <a href="mailto:support@legacalciostudenti.it">support@legacalciostudenti.it</a></li>
           <li>Privacy: <a href="mailto:privacy@legacalciostudenti.it">privacy@legacalciostudenti.it</a></li>
-          <li>PEC: <a href="mailto:europeanstudentsleague@legalmail.it">europeanstudentsleague@legalmail.it</a></li>
+          <li>PEC: <a href="mailto:europeanstudentsleaguesrl@legalmail.it">europeanstudentsleaguesrl@legalmail.it</a></li>
           </ul>
         </div>
         <Link href="/" className={styles.backLink}>
