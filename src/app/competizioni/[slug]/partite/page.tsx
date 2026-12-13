@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CupAwaiting } from "@/components/CupPage/CupAwaiting";
 import { CupSubpage } from "@/components/CupPage/CupSubpage";
-import { MatchCard } from "@/components/CupPage/MatchCard";
-import styles from "@/components/CupPage/CupPage.module.css";
+import { MatchRow } from "@/components/CupPage/MatchRow";
+import styles from "@/components/CupPage/CupSubpage.module.css";
 import { CUP_AWAITING } from "@/data/cupAwaiting";
+import { groupByDay, longDayLabel, shortDayLabel, type CalendarDay } from "@/lib/calendar";
+import type { CupMatchView } from "@/lib/cup-types";
 import { getCupMatches, getPublishedCupSlugs } from "@/lib/queries/cup";
 import { pageMetadata } from "@/lib/seo";
 
@@ -35,12 +37,48 @@ export default async function CupMatchesPage({ params, searchParams }: Props) {
   if (!data) notFound();
 
   return (
-    <CupSubpage competition={data.competition} title="Partite" current="partite">
-      <Suspense fallback={<p className={styles.muted}>Il calendario sta arrivando…</p>}>
+    <CupSubpage
+      competition={data.competition}
+      title="Il"
+      script="calendario"
+      lead="Sera per sera: orari, campi e risultati di ogni partita."
+      current="partite"
+    >
+      <Suspense fallback={<p className={styles.waiting}>Il calendario sta arrivando…</p>}>
         <MatchesList slug={slug} searchParams={searchParams} />
       </Suspense>
     </CupSubpage>
   );
+}
+
+type PhaseBlock = {
+  key: string;
+  name: string | null;
+  days: CalendarDay<CupMatchView>[];
+};
+
+function phaseBlocks(days: CalendarDay<CupMatchView>[]) {
+  const blocks: PhaseBlock[] = [];
+  for (const day of days) {
+    const current = blocks.at(-1);
+    if (!current || day.startsPhase) {
+      blocks.push({ key: `${day.phaseId ?? "fase"}-${day.key}`, name: day.phaseName, days: [day] });
+    } else {
+      current.days.push(day);
+    }
+  }
+  return blocks;
+}
+
+function dayMeta(day: CalendarDay<CupMatchView>) {
+  const count = day.matches.length === 1 ? "1 partita" : `${day.matches.length} partite`;
+  const hours =
+    day.firstTime && day.lastTime
+      ? day.firstTime === day.lastTime
+        ? day.firstTime
+        : `${day.firstTime}–${day.lastTime}`
+      : null;
+  return [count, hours].filter(Boolean).join(" · ");
 }
 
 async function MatchesList({
@@ -69,15 +107,17 @@ async function MatchesList({
     return <CupAwaiting copy={CUP_AWAITING.matches} />;
   }
 
+  const blocks = phaseBlocks(groupByDay(filtered));
+
   return (
     <>
       {data.groups.length > 0 || data.teams.length > 0 ? (
-        <form className={styles.filters} method="get">
+        <form className={styles.filters} method="get" aria-label="Filtra il calendario">
           {data.groups.length > 0 ? (
-            <label>
-              Girone
-              <select name="girone" defaultValue={girone ?? ""}>
-                <option value="">Tutti</option>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Girone</span>
+              <select className={styles.select} name="girone" defaultValue={girone ?? ""}>
+                <option value="">Tutti i gironi</option>
                 {data.groups.map((group) => (
                   <option key={group.slug} value={group.slug}>
                     {group.name}
@@ -87,10 +127,10 @@ async function MatchesList({
             </label>
           ) : null}
           {data.teams.length > 0 ? (
-            <label>
-              Squadra
-              <select name="squadra" defaultValue={squadra ?? ""}>
-                <option value="">Tutte</option>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Squadra</span>
+              <select className={styles.select} name="squadra" defaultValue={squadra ?? ""}>
+                <option value="">Tutte le squadre</option>
                 {data.teams.map((team) => (
                   <option key={team.slug} value={team.slug}>
                     {team.name}
@@ -99,7 +139,7 @@ async function MatchesList({
               </select>
             </label>
           ) : null}
-          <button className={styles.cta} type="submit">
+          <button className={styles.ctaGhost} type="submit">
             Filtra
           </button>
         </form>
@@ -107,11 +147,42 @@ async function MatchesList({
       {filtered.length === 0 ? (
         <CupAwaiting copy={CUP_AWAITING.matchesFilter} />
       ) : (
-        <div className={styles.grid}>
-          {filtered.map((match) => (
-            <MatchCard key={match.id} match={match} />
-          ))}
-        </div>
+        blocks.map((block) => (
+          <section
+            key={block.key}
+            className={styles.phaseBlock}
+            aria-label={block.name ?? "Calendario"}
+          >
+            {block.name ? (
+              <div className={styles.eyebrowRow}>
+                <p className={styles.eyebrow}>{block.name}</p>
+              </div>
+            ) : null}
+            {block.days.map((day) => (
+              <section
+                key={day.key}
+                className={styles.dayGroup}
+                aria-label={day.dateKey ? longDayLabel(day.dateKey) : (day.roundLabels[0] ?? "Data da definire")}
+              >
+                <header className={styles.dayHead}>
+                  <h2 className={styles.dayTitle}>
+                    {day.dateKey
+                      ? shortDayLabel(day.dateKey)
+                      : (day.roundLabels[0] ?? "Data da definire")}
+                  </h2>
+                  <p className={styles.dayMeta}>{dayMeta(day)}</p>
+                </header>
+                <ul className={styles.matchList}>
+                  {day.matches.map((match) => (
+                    <li key={match.id}>
+                      <MatchRow match={match} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </section>
+        ))
       )}
     </>
   );

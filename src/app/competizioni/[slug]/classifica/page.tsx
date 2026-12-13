@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CupAwaiting, hasStandingsResults } from "@/components/CupPage/CupAwaiting";
 import { CupSubpage } from "@/components/CupPage/CupSubpage";
-import { MatchCard } from "@/components/CupPage/MatchCard";
-import { StandingsTable } from "@/components/CupPage/StandingsTable";
-import styles from "@/components/CupPage/CupPage.module.css";
+import { MatchRow } from "@/components/CupPage/MatchRow";
+import { Panel } from "@/components/CupPage/Panel";
+import { GroupStandings } from "@/components/CupPage/StandingsBoard";
+import { TabbedPanels } from "@/components/CupPage/TabbedPanels";
+import styles from "@/components/CupPage/CupSubpage.module.css";
 import { CUP_AWAITING } from "@/data/cupAwaiting";
 import { getCupStandingsPage, getPublishedCupSlugs } from "@/lib/queries/cup";
 import { pageMetadata } from "@/lib/seo";
+import { tieBreakSentence } from "@/lib/standings-copy";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -33,28 +36,58 @@ export default async function CupStandingsPage({ params }: Props) {
   const data = await getCupStandingsPage(slug);
   if (!data) notFound();
   const live = hasStandingsResults(data.standings);
+  const tieBreak = tieBreakSentence(data.rules);
+  const several = data.standings.length > 1;
 
   return (
-    <CupSubpage competition={data.competition} title="Classifica" current="classifica">
+    <CupSubpage
+      competition={data.competition}
+      title="La"
+      script="classifica"
+      lead="Punti, differenza reti e forma delle ultime cinque, girone per girone."
+      current="classifica"
+    >
       {live ? (
-        data.standings.map((group) => (
-          <section key={group.groupId}>
-            <h2 className={styles.cardTitle}>{group.groupName}</h2>
-            <StandingsTable rows={group.rows} />
-          </section>
-        ))
+        <div className={styles.panelStack}>
+          {several ? (
+            <TabbedPanels
+              label="Gironi"
+              panels={data.standings.map((group) => ({
+                id: group.groupSlug,
+                label: group.groupName,
+                content: <GroupStandings group={group} slug={slug} showTitle />,
+              }))}
+            />
+          ) : (
+            <GroupStandings group={data.standings[0]} slug={slug} showTitle={false} />
+          )}
+          {tieBreak ? <p className={styles.note}>{tieBreak}</p> : null}
+        </div>
       ) : (
         <CupAwaiting copy={CUP_AWAITING.standings} />
       )}
       {data.knockout.length > 0 ? (
-        <section>
-          <h2 className={styles.sectionTitle}>Eliminazione diretta</h2>
-          <div className={styles.grid}>
-            {data.knockout.map((match) => (
-              <MatchCard key={match.id} match={match} />
+        <Panel accent="blue" category="Tabellone" title="Eliminazione diretta" headingId="tabellone">
+          <div className={styles.panelStack}>
+            {data.knockout.map((round) => (
+              <section key={round.label} className={styles.dayGroup} aria-label={round.label}>
+                <header className={styles.dayHead}>
+                  <h3 className={styles.dayTitle}>{round.label}</h3>
+                  <p className={styles.dayMeta}>
+                    {round.matches.length === 1 ? "1 partita" : `${round.matches.length} partite`}
+                  </p>
+                </header>
+                <ul className={styles.matchList}>
+                  {round.matches.map((match) => (
+                    <li key={match.id}>
+                      <MatchRow match={match} withDay />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
           </div>
-        </section>
+        </Panel>
       ) : null}
     </CupSubpage>
   );

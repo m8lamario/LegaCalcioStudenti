@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth/guards";
 import { AdminRoute } from "../AdminRoute";
 import styles from "../admin.module.css";
 
+const KIND_LABELS = { blog: "Cronaca", news: "News", notice: "Bacheca" } as const;
+
 export default function AdminBlogPage() {
   return (
     <AdminRoute>
@@ -26,6 +28,7 @@ async function Content() {
         <thead>
           <tr>
             <th>Titolo</th>
+            <th>Tipo</th>
             <th>Slug</th>
             <th>Pubblicato</th>
           </tr>
@@ -34,6 +37,7 @@ async function Content() {
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{row.title}</td>
+              <td>{KIND_LABELS[row.kind]}</td>
               <td>{row.slug}</td>
               <td>{row.published ? "sì" : "no"}</td>
             </tr>
@@ -59,8 +63,9 @@ async function Content() {
         <label className={styles.label}>
           Tipo
           <select className={styles.select} name="kind" defaultValue="blog">
-            <option value="blog">blog</option>
-            <option value="news">news</option>
+            <option value="blog">Cronaca (blog)</option>
+            <option value="news">News</option>
+            <option value="notice">Bacheca</option>
           </select>
         </label>
         <label className={styles.label}>
@@ -102,6 +107,10 @@ async function Content() {
         <label className={styles.label}>
           Credito
           <input className={styles.input} name="imageCredit" />
+        </label>
+        <label className={styles.label}>
+          Testo (righe vuote tra paragrafi, «## » titolo, «- » elenco). Se compilato, sostituisce il JSON.
+          <textarea className={styles.textarea} name="bodyText" />
         </label>
         <label className={styles.label}>
           Corpo JSON

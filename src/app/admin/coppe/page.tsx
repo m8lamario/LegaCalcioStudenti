@@ -1,6 +1,7 @@
 import { getDb } from "@/db";
 import { cities, competitions } from "@/db/schema";
-import { saveCity, saveCompetition, deleteEntity } from "@/lib/admin/actions";
+import { saveCity, saveCompetition, saveRegulations, deleteEntity } from "@/lib/admin/actions";
+import { bodyToText } from "@/lib/body-text";
 import { requireUser } from "@/lib/auth/guards";
 import { canManageContent } from "@/lib/auth/session";
 import { AdminRoute } from "../AdminRoute";
@@ -113,7 +114,7 @@ async function Content() {
           <input type="checkbox" name="ticketsActive" />
         </label>
         <label className={styles.label}>
-          Regolamento
+          Regolamento (URL del PDF)
           <input className={styles.input} name="regulationsUrl" />
         </label>
         <label className={styles.label}>
@@ -152,6 +153,37 @@ async function Content() {
           Salva coppa
         </button>
       </form>
+
+      <h2 className={styles.title}>Regolamento</h2>
+      <p className={styles.message}>
+        Il testo compare su /competizioni/…/regolamento. Riga vuota tra i paragrafi, «## » per un
+        titolo, «### » per un sottotitolo, «- » per una voce di elenco. Tempi, punti e spareggi
+        si leggono già dalla coppa e dalle fasi.
+      </p>
+      <div className={styles.form}>
+        {visible.map((cup) => (
+          <details key={cup.id} className={styles.card}>
+            <summary>
+              {cup.name}
+              {cup.regulationsBody?.length ? " · testo presente" : " · nessun testo"}
+            </summary>
+            <form className={styles.form} action={saveRegulations}>
+              <input type="hidden" name="competitionId" value={cup.id} />
+              <label className={styles.label}>
+                Testo del regolamento
+                <textarea
+                  className={styles.textarea}
+                  name="regulationsText"
+                  defaultValue={bodyToText(cup.regulationsBody)}
+                />
+              </label>
+              <button className={styles.button} type="submit">
+                Salva regolamento
+              </button>
+            </form>
+          </details>
+        ))}
+      </div>
 
       {user.role === "admin" ? (
         <>

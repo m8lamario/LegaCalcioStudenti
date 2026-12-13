@@ -1,0 +1,241 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  max-width: 64rem;
+}
+
+.block {
+  display: grid;
+  gap: 0.85rem;
+  padding-top: 1.5rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--lcs-border-subtle);
+}
+
+.heading {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: var(--lcs-text-primary);
+}
+
+.readout {
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--lcs-aqua);
+  background: var(--lcs-surface-elevated);
+  color: var(--lcs-text-primary);
+  font-size: 0.92rem;
+}
+
+.muted {
+  color: var(--lcs-text-secondary);
+  font-size: 0.85rem;
+}
+
+.code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.rowActions a {
+  color: var(--lcs-aqua);
+}
+
+.confirm {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 18rem;
+  color: var(--lcs-text-primary);
+  font-size: 0.88rem;
+}
+
+.alert {
+  color: var(--lcs-text-primary);
+}
+
+.issue {
+  display: grid;
+  gap: 1rem;
+}
+
+.issued {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  max-width: 42rem;
+  padding: 1rem;
+  border-top: 3px solid var(--lcs-aqua);
+  background: var(--lcs-surface-elevated);
+}
+
+.issuedLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.issuedCode {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  letter-spacing: 0.06em;
+  color: var(--lcs-text-primary);
+}
+
+/* Verifica al cancello: una colonna, tutto grande, al telefono. */
+
+.gatePage {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.gate {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.gateResult {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1.25rem 1.1rem 1.1rem;
+  background: var(--lcs-surface-elevated);
+  border: 1px solid var(--lcs-border-subtle);
+  border-top-width: 6px;
+  border-radius: var(--lcs-radius-sm);
+}
+
+.gateIn {
+  border-top-color: var(--lcs-aqua);
+}
+
+.gatePay {
+  border-top-color: var(--lcs-blue-primary);
+}
+
+.gateOut {
+  border-top-color: var(--lcs-border-strong);
+  background: var(--lcs-bg-dark);
+}
+
+.gateTitle {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(3rem, 16vw, 4.5rem);
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.gateIn .gateTitle {
+  color: var(--lcs-aqua);
+}
+
+.gateName {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.gateLine {
+  font-size: 1.05rem;
+  color: var(--lcs-text-primary);
+}
+
+.gateMeta {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--lcs-text-secondary);
+}
+
+.gateForm {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gateLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.gateInput {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 1rem;
+  background: var(--lcs-surface-interactive);
+  border: 1px solid var(--lcs-border-strong);
+  border-radius: var(--lcs-radius-xs);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.gateButton,
+.gateGhost {
+  width: 100%;
+  min-height: 56px;
+  border-radius: var(--lcs-radius-xs);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.gateButton {
+  background: var(--lcs-aqua);
+  border: 0;
+  color: var(--lcs-bg-dark);
+}
+
+.gateButton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.gateGhost {
+  background: transparent;
+  border: 1px solid var(--lcs-border-strong);
+  color: var(--lcs-text-primary);
+}
+
+.gateVideo {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 2px solid var(--lcs-aqua);
+  border-radius: var(--lcs-radius-sm);
+  background: #000;
+}
+
+.gateVideo[hidden] {
+  display: none;
+}

@@ -1,0 +1,1721 @@
+/* ==========================================================================
+   Sottopagine di lega: testata, barra, pannelli, righe e stati.
+   Mobile prima: 680px passo intermedio, 1080px griglia a due campi.
+   ========================================================================== */
+
+.page {
+  padding-top: calc(
+    var(--lcs-navbar-height) + var(--lcs-navbar-signature-height) +
+      clamp(2.5rem, 5vw, 4rem)
+  );
+  padding-bottom: var(--lcs-section-space);
+}
+
+/* Testata ---------------------------------------------------------------- */
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-width: 52rem;
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
+}
+
+.introBrand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.introBrand .crestLarge {
+  --crest-size: 72px;
+}
+
+.eyebrowRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.sidelineTick {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 3px;
+  background-color: var(--lcs-aqua);
+}
+
+.eyebrow {
+  font-family: var(--lcs-font-sans);
+  font-size: var(--lcs-type-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.title {
+  font-family: var(--lcs-font-display);
+  font-size: var(--lcs-type-title);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.titleScript {
+  font-family: var(--lcs-font-script);
+  font-size: 0.92em;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  text-transform: none;
+  color: var(--lcs-aqua);
+}
+
+.lead {
+  max-width: var(--lcs-measure-body);
+  font-family: var(--lcs-font-sans);
+  font-size: 1.05rem;
+  font-weight: 300;
+  line-height: 1.65;
+  color: var(--lcs-text-secondary);
+}
+
+.factLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.factStrong {
+  color: var(--lcs-aqua);
+}
+
+.factPlain {
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  display: grid;
+  gap: var(--lcs-section-space-sm);
+  margin-top: clamp(2rem, 4vw, 3rem);
+  min-width: 0;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+  transition: color var(--lcs-transition-fast);
+}
+
+.backLink:hover {
+  color: var(--lcs-aqua);
+}
+
+/* Barra a due gruppi ------------------------------------------------------ */
+
+.nav {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.navGroup {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.navGroupLabel {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.navList {
+  display: flex;
+  gap: 0.5rem;
+  margin-inline: calc(var(--lcs-gutter) * -1);
+  padding-inline: var(--lcs-gutter);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: var(--lcs-gutter);
+}
+
+.navList::-webkit-scrollbar {
+  display: none;
+}
+
+.navLink,
+.navLinkActive {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--lcs-text-secondary);
+  transition:
+    border-color var(--lcs-transition-fast),
+    color var(--lcs-transition-fast),
+    background-color var(--lcs-transition-fast);
+}
+
+.navLink:hover {
+  border-color: var(--lcs-border-strong);
+  color: var(--lcs-text-primary);
+}
+
+.navLinkActive {
+  background-color: var(--lcs-blue-deep);
+  border-color: var(--lcs-aqua);
+  color: var(--lcs-text-primary);
+}
+
+/* Pannello ---------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.25rem;
+  background-color: var(--lcs-bg-dark);
+  border: 1px solid var(--lcs-border-subtle);
+  border-top: 3px solid var(--lcs-aqua);
+  border-radius: var(--lcs-radius-sm);
+}
+
+.panelBlue {
+  border-top-color: var(--lcs-blue-primary);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.panelTitleGroup {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.panelCategory {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.panelTitle {
+  font-family: var(--lcs-font-display);
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.panelMeta {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.75rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+}
+
+.panelStack {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.note {
+  max-width: var(--lcs-measure-body);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.9rem;
+  font-weight: 300;
+  line-height: 1.55;
+  color: var(--lcs-text-secondary);
+}
+
+.waiting {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+}
+
+/* Stemma ------------------------------------------------------------------ */
+
+.crest {
+  --crest-size: 28px;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: var(--crest-size);
+  height: var(--crest-size);
+  object-fit: contain;
+}
+
+.crestInitials {
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-sans);
+  font-size: calc(var(--crest-size) * 0.32);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.crestMedium {
+  --crest-size: 48px;
+}
+
+.crestLarge {
+  --crest-size: 72px;
+}
+
+/* Forma ------------------------------------------------------------------- */
+
+.form {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.formChip {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.formW {
+  background-color: var(--lcs-aqua);
+  color: var(--lcs-blue-deep);
+}
+
+.formD {
+  border: 1px solid var(--lcs-border-strong);
+  color: var(--lcs-text-secondary);
+}
+
+.formL {
+  background-color: var(--lcs-blue-deep);
+  color: var(--lcs-text-secondary);
+}
+
+/* Riga partita ------------------------------------------------------------ */
+
+.matchList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  list-style: none;
+}
+
+.matchRow {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem 0.9rem;
+  background-color: var(--lcs-surface-elevated);
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  color: inherit;
+  transition: border-color var(--lcs-transition-fast);
+}
+
+.matchRow:hover {
+  border-color: var(--lcs-border-strong);
+}
+
+.matchMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.matchRound {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+  white-space: nowrap;
+}
+
+.matchVenue {
+  min-width: 0;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matchCenter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.teamHome,
+.teamAway {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.teamHome {
+  text-align: right;
+}
+
+.teamAway {
+  text-align: left;
+}
+
+.scoreBox,
+.timeBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--lcs-radius-xs);
+  white-space: nowrap;
+}
+
+.scoreBox {
+  gap: 0.35rem;
+  min-width: 68px;
+  padding: 0.3rem 0.65rem;
+  background-color: var(--lcs-blue-deep);
+  border: 1px solid var(--lcs-border-aqua);
+  font-family: var(--lcs-font-display);
+  font-size: 1.35rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-primary);
+}
+
+.scoreSep {
+  color: var(--lcs-aqua);
+}
+
+.timeBox {
+  min-width: 68px;
+  padding: 0.35rem 0.6rem;
+  background-color: var(--lcs-bg-dark);
+  border: 1px solid var(--lcs-border-strong);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.matchStatus {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.statusFinal,
+.statusMuted,
+.statusLive {
+  padding: 0.22rem 0.5rem;
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.statusFinal {
+  color: var(--lcs-aqua);
+  background-color: rgba(0, 237, 175, 0.1);
+  border: 1px solid rgba(0, 237, 175, 0.35);
+}
+
+.statusMuted {
+  color: var(--lcs-text-secondary);
+  background-color: var(--lcs-bg-dark);
+  border: 1px solid var(--lcs-border-subtle);
+}
+
+.statusLive {
+  color: var(--lcs-text-primary);
+  background-color: var(--lcs-blue-primary);
+  border: 1px solid var(--lcs-blue-primary);
+}
+
+.matchRowLarge {
+  padding: 1.1rem 1rem;
+}
+
+.matchRowLarge .teamHome,
+.matchRowLarge .teamAway {
+  font-size: 1rem;
+}
+
+.matchRowLarge .scoreBox {
+  min-width: 84px;
+  font-size: 1.75rem;
+}
+
+.matchRowLarge .timeBox {
+  min-width: 84px;
+  font-size: 0.8rem;
+}
+
+/* Righe di classifica e statistiche --------------------------------------- */
+
+.rankList {
+  display: grid;
+  list-style: none;
+}
+
+.rankRow {
+  display: grid;
+  grid-template-columns: 2rem auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.rankRowPlain {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+}
+
+.rankRow:last-child {
+  border-bottom: 0;
+}
+
+.rankNumber {
+  font-family: var(--lcs-font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-primary);
+}
+
+.rankMain {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.rankName {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+a.rankName {
+  justify-self: start;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--lcs-transition-fast);
+}
+
+a.rankName:hover {
+  border-bottom-color: var(--lcs-aqua);
+}
+
+.rankSub {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.78rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-secondary);
+}
+
+.rankValue {
+  font-family: var(--lcs-font-display);
+  font-size: 1.6rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-aqua);
+  text-align: right;
+}
+
+.rankValueText {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--lcs-text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.subListGrid {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.subListTitle {
+  margin-bottom: 0.35rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+/* Tabella classifica (da 1080px) ------------------------------------------ */
+
+.standingsCompact {
+  display: block;
+}
+
+.standingsWide {
+  display: none;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: center;
+}
+
+.table th {
+  padding: 0.6rem 0.5rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--lcs-text-secondary);
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.table abbr {
+  text-decoration: none;
+}
+
+.table tbody th {
+  font-size: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.table td,
+.table tbody th {
+  padding: 0.75rem 0.5rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.85rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-secondary);
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table .colTeam {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  background-color: var(--lcs-bg-dark);
+}
+
+.cellTeam {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 15rem;
+}
+
+.cellRank {
+  width: 2ch;
+  font-family: var(--lcs-font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+  color: var(--lcs-text-primary);
+  text-align: right;
+}
+
+.teamLink {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--lcs-transition-fast);
+}
+
+.teamLink:hover {
+  border-bottom-color: var(--lcs-aqua);
+}
+
+.table .cellPoints {
+  font-family: var(--lcs-font-display);
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+  color: var(--lcs-aqua);
+}
+
+/* Selettore (gironi, tabelloni) ------------------------------------------- */
+
+.tabs {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tabList {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabList::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  background-color: var(--lcs-bg-dark);
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+  transition:
+    border-color var(--lcs-transition-fast),
+    background-color var(--lcs-transition-fast);
+}
+
+.tab:hover {
+  border-color: var(--lcs-border-strong);
+}
+
+.tab[aria-selected="true"] {
+  background-color: var(--lcs-blue-deep);
+  border-color: var(--lcs-aqua);
+}
+
+.tabPanel:not([data-active="true"]) {
+  display: none;
+}
+
+/* Squadre ----------------------------------------------------------------- */
+
+.chapter {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.chapterHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+}
+
+.chapterTitle {
+  font-family: var(--lcs-font-display);
+  font-size: var(--lcs-type-subtitle);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.chapterMeta {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.75rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+}
+
+.teamGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--lcs-grid-gap);
+  list-style: none;
+}
+
+.teamCard {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  height: 100%;
+  padding: 1.15rem;
+  background-color: var(--lcs-surface-elevated);
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-sm);
+  color: inherit;
+  transition:
+    border-color var(--lcs-transition-fast),
+    transform var(--lcs-transition-fast);
+}
+
+.teamCard:hover {
+  border-color: var(--lcs-border-aqua);
+  transform: translateY(-2px);
+}
+
+.teamCardHead {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.teamCardText {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.teamCardName {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.45rem, 2vw, 1.9rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.teamCardSchool {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.85rem;
+  font-weight: 300;
+  line-height: 1.4;
+  color: var(--lcs-text-secondary);
+}
+
+.teamCardStanding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.miniMatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--lcs-border-subtle);
+}
+
+.miniMatchText {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.miniMatchLabel {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.miniMatchOpponent {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Rosa -------------------------------------------------------------------- */
+
+.rosterGroups {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.rosterRole {
+  margin-bottom: 0.25rem;
+  font-family: var(--lcs-font-sans);
+  font-size: var(--lcs-type-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.rosterList {
+  display: grid;
+  grid-template-columns: 1fr;
+  column-gap: 2rem;
+  list-style: none;
+}
+
+.rosterItem {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.85rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.rosterNumber {
+  font-family: var(--lcs-font-display);
+  font-size: 1.3rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-aqua);
+  text-align: right;
+}
+
+.rosterName {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+/* Calendario -------------------------------------------------------------- */
+
+.filters {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.select,
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0.85rem;
+  background-color: var(--lcs-surface-interactive);
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--lcs-text-primary);
+  transition: border-color var(--lcs-transition-fast);
+}
+
+.select {
+  min-height: 44px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--lcs-aqua);
+}
+
+.fieldError {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.85rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+}
+
+.phaseBlock {
+  display: grid;
+  gap: 1.75rem;
+  padding-top: 1.1rem;
+  border-top: 3px solid var(--lcs-blue-primary);
+}
+
+.dayGroup {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.dayTitle {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.dayMeta {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.75rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-secondary);
+  text-align: right;
+}
+
+/* Bottoni ----------------------------------------------------------------- */
+
+.cta,
+.ctaGhost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: var(--lcs-radius-xs);
+  font-family: var(--lcs-font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  transition:
+    border-color var(--lcs-transition-fast),
+    background-color var(--lcs-transition-fast),
+    color var(--lcs-transition-fast);
+}
+
+.cta {
+  background-color: var(--lcs-aqua);
+  border: 1px solid var(--lcs-aqua);
+  color: var(--lcs-bg-dark);
+}
+
+.cta:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.ctaGhost {
+  border: 1px solid var(--lcs-border-strong);
+  color: var(--lcs-text-primary);
+}
+
+.ctaGhost:hover {
+  border-color: var(--lcs-aqua);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.textLink:hover {
+  color: var(--lcs-text-primary);
+}
+
+/* Info -------------------------------------------------------------------- */
+
+.infoGrid {
+  display: grid;
+  gap: var(--lcs-grid-gap);
+  align-items: start;
+}
+
+.venueList {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+}
+
+.venueRow {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--lcs-border-subtle);
+  border-radius: var(--lcs-radius-xs);
+  color: inherit;
+  transition: border-color var(--lcs-transition-fast);
+}
+
+a.venueRow:hover {
+  border-color: var(--lcs-border-aqua);
+}
+
+.venueName {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.venueAddress {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.9rem;
+  font-weight: 300;
+  color: var(--lcs-text-secondary);
+}
+
+.contactList {
+  display: grid;
+  gap: 0.85rem;
+  list-style: none;
+}
+
+.contactLink {
+  font-family: var(--lcs-font-sans);
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: var(--lcs-aqua);
+  overflow-wrap: anywhere;
+}
+
+.contactLink:hover {
+  color: var(--lcs-text-primary);
+}
+
+.contactText {
+  font-family: var(--lcs-font-sans);
+  font-size: 1.05rem;
+  font-weight: 300;
+  color: var(--lcs-text-primary);
+}
+
+.socialList {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--lcs-border-subtle);
+  list-style: none;
+}
+
+.socialLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.socialLink:hover {
+  color: var(--lcs-text-primary);
+}
+
+/* Regolamento ------------------------------------------------------------- */
+
+.factGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+}
+
+.factCard {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1.1rem;
+  background-color: var(--lcs-bg-dark);
+  border: 1px solid var(--lcs-border-subtle);
+  border-top: 3px solid var(--lcs-aqua);
+  border-radius: var(--lcs-radius-sm);
+}
+
+.factLabel {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.factValue {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.factNote {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.88rem;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--lcs-text-secondary);
+}
+
+.factPhases {
+  display: grid;
+  gap: 0.45rem;
+  list-style: none;
+}
+
+.factPhaseName {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.regLayout {
+  display: grid;
+  gap: var(--lcs-grid-gap-lg);
+  align-items: start;
+}
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  max-width: var(--lcs-measure-body);
+}
+
+.prose h2 {
+  margin-top: 0.65rem;
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.8rem, 2.6vw, 2.2rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.prose h3 {
+  margin-top: 0.35rem;
+  font-family: var(--lcs-font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.prose p,
+.prose li {
+  font-family: var(--lcs-font-sans);
+  font-size: 1.05rem;
+  font-weight: 300;
+  line-height: 1.65;
+  color: var(--lcs-text-secondary);
+}
+
+.prose ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-left: 1.15rem;
+}
+
+/* Bacheca ----------------------------------------------------------------- */
+
+.noticeList {
+  display: grid;
+  list-style: none;
+}
+
+.notice {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.noticeLatest {
+  padding-top: 1.25rem;
+  border-top: 3px solid var(--lcs-aqua);
+}
+
+.noticeTitle {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.6rem, 2.6vw, 2rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.noticeTitle a {
+  transition: color var(--lcs-transition-fast);
+}
+
+.noticeTitle a:hover {
+  color: var(--lcs-aqua);
+}
+
+/* Pass -------------------------------------------------------------------- */
+
+.passLayout {
+  display: grid;
+  gap: var(--lcs-grid-gap);
+  align-items: start;
+}
+
+.passCard {
+  gap: 1.35rem;
+}
+
+.priceRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.price {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(4.75rem, 14vw, 7rem);
+  font-weight: 400;
+  line-height: 0.82;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-aqua);
+}
+
+.priceUnit {
+  padding-bottom: 0.45rem;
+  font-family: var(--lcs-font-sans);
+  font-size: var(--lcs-type-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.passFacts {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  font-family: var(--lcs-font-sans);
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--lcs-text-secondary);
+}
+
+.passFacts strong {
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.buyForm {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--lcs-border-subtle);
+}
+
+.buyForm .cta {
+  width: 100%;
+}
+
+.formAlert {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--lcs-text-primary);
+}
+
+.closedTitle {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.6rem, 2.6vw, 2rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+}
+
+.listinoList {
+  display: grid;
+  list-style: none;
+}
+
+.listinoRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--lcs-border-subtle);
+}
+
+.listinoRow:last-child {
+  border-bottom: 0;
+}
+
+.listinoWhen {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.listinoDate {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--lcs-text-primary);
+}
+
+.listinoPhase {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lcs-text-secondary);
+}
+
+.listinoPrice {
+  display: grid;
+  justify-items: end;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.listinoAmount {
+  font-family: var(--lcs-font-display);
+  font-size: 1.55rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-primary);
+}
+
+.listinoIncluded {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lcs-aqua);
+}
+
+.listinoSub {
+  font-family: var(--lcs-font-sans);
+  font-size: 0.78rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--lcs-text-secondary);
+}
+
+.actions {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.walletLink {
+  display: inline-flex;
+  margin: 8px 0;
+  border-radius: 24px;
+}
+
+.walletLink img {
+  display: block;
+  width: auto;
+  height: 48px;
+}
+
+.passGrid {
+  display: grid;
+  gap: var(--lcs-grid-gap);
+  list-style: none;
+}
+
+.passItem {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background-color: var(--lcs-surface-elevated);
+  border: 1px solid var(--lcs-border-subtle);
+  border-top: 3px solid var(--lcs-aqua);
+  border-radius: var(--lcs-radius-sm);
+}
+
+.passHolder {
+  font-family: var(--lcs-font-display);
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--lcs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Passi intermedi --------------------------------------------------------- */
+
+@media (min-width: 680px) {
+  .panel {
+    padding: 1.5rem;
+  }
+
+  .crest {
+    --crest-size: 36px;
+  }
+
+  .crestMedium {
+    --crest-size: 48px;
+  }
+
+  .crestLarge {
+    --crest-size: 72px;
+  }
+
+  .matchRow {
+    grid-template-columns: 150px minmax(0, 1fr) 110px;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .matchMeta {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.15rem;
+  }
+
+  .matchVenue {
+    max-width: 100%;
+  }
+
+  .matchStatus {
+    justify-content: flex-end;
+  }
+
+  .teamGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rosterList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .filters .field {
+    flex: 1 1 14rem;
+  }
+
+  .filters .ctaGhost {
+    min-height: 44px;
+  }
+
+  .factGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .passGrid {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 2.75rem;
+  }
+
+  .navList {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .standingsCompact {
+    display: none;
+  }
+
+  .standingsWide {
+    display: block;
+  }
+
+  .teamGrid {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+
+  .infoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tabsAll .subListGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--lcs-grid-gap-lg);
+  }
+
+  .infoWide {
+    grid-column: 1 / -1;
+  }
+
+  .factGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .regLayout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  .regLayout > .regDoc {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--lcs-navbar-height-scrolled) + 1.5rem);
+  }
+
+  .regLayout > .prose {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .passLayout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  .buyForm .cta,
+  .passCard > .cta {
+    justify-self: start;
+    width: auto;
+    min-height: 44px;
+  }
+
+  .tabsAll > .tabList {
+    display: none;
+  }
+
+  .tabsAll > .tabPanels {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--lcs-grid-gap);
+    align-items: start;
+  }
+
+  .tabsAll > .tabPanels > .tabPanel {
+    display: block;
+  }
+
+  .tabsAll > .tabPanels > .tabPanel:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+}

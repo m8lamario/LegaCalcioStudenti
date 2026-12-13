@@ -112,7 +112,7 @@ async function seed() {
           cup.slug === "mole-cup"
             ? { email: "privacy@legacalciostudenti.it" }
             : undefined,
-        regulationsUrl: cup.slug === "mole-cup" ? "/terms" : null,
+        regulationsUrl: null,
         standingsRules: DEFAULT_STANDINGS_RULES,
         sortOrder: index,
       })

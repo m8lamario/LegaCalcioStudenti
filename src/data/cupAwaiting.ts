@@ -93,6 +93,16 @@ export const CUP_AWAITING = {
     title: "Dettagli in preparazione",
     lead: "Campi e recapiti compariranno qui appena definiti.",
   },
+  notices: {
+    eyebrow: "Bacheca",
+    title: "Nessun avviso, per ora",
+    lead: "Gli avvisi della direzione compariranno qui: rinvii, cambi di campo, orari.",
+  },
+  pass: {
+    eyebrow: "Abbonamenti",
+    title: "Il pass non è ancora in vendita",
+    lead: "Prezzo e serate compariranno qui quando la coppa apre la vendita.",
+  },
   stats: {
     eyebrow: "Numeri",
     title: "I numeri arrivano dal campo",

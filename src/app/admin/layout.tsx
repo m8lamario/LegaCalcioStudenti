@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 const LINKS = [
   { href: "/admin", label: "Panoramica" },
   { href: "/admin/coppe", label: "Coppe e città" },
+  { href: "/admin/abbonamenti", label: "Abbonamenti" },
+  { href: "/admin/abbonamenti/verifica", label: "Verifica pass" },
   { href: "/admin/fasi", label: "Fasi" },
   { href: "/admin/campi", label: "Campi" },
   { href: "/admin/scuole", label: "Scuole" },
@@ -58,7 +60,13 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
         <ul className={styles.list}>
           {LINKS.filter((link) => {
             if (user.role === "refertista") {
-              return ["/admin", "/admin/partite", "/admin/live", "/admin/mvp"].includes(link.href);
+              return [
+                "/admin",
+                "/admin/partite",
+                "/admin/live",
+                "/admin/mvp",
+                "/admin/abbonamenti/verifica",
+              ].includes(link.href);
             }
             if (user.role === "staff_citta") {
               return !["/admin/utenti", "/admin/impostazioni"].includes(link.href);

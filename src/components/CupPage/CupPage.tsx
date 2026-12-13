@@ -101,7 +101,13 @@ export function CupPage({ data }: { data: CupPageData }) {
             <p className={styles.heroExtra}>
               {[competition.season, competition.stageLabel].filter(Boolean).join(" · ")}
             </p>
-            {competition.ticketsActive && competition.ticketsUrl ? (
+            {competition.passPage ? (
+              <div className={styles.ctaRow}>
+                <Link className={styles.cta} href={`/competizioni/${competition.slug}/abbonamenti`}>
+                  Abbonamenti
+                </Link>
+              </div>
+            ) : competition.ticketsActive && competition.ticketsUrl ? (
               <div className={styles.ctaRow}>
                 <a className={styles.cta} href={competition.ticketsUrl}>
                   Abbonamenti
@@ -135,7 +141,7 @@ export function CupPage({ data }: { data: CupPageData }) {
         <>
           {visibleBlocks.tabs ? (
             <div className={`lcs-container ${styles.block}`}>
-              <CupSubnav slug={competition.slug} />
+              <CupSubnav slug={competition.slug} showPass={competition.passPage} />
             </div>
           ) : null}
 

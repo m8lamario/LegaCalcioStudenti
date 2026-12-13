@@ -1,6 +1,7 @@
 "use server";
 
 import { put } from "@vercel/blob";
+import { refresh } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { visibleStatNote } from "@/data/homeData";
@@ -25,6 +26,7 @@ import {
 import { writeAudit } from "@/lib/admin/audit";
 import { revalidateCupById, revalidatePublic } from "@/lib/admin/revalidate";
 import { assertAdmin, assertCityAccess, assertContentAccess, requireUser } from "@/lib/auth/guards";
+import { parseBodyText } from "@/lib/body-text";
 import { slugify } from "@/lib/slug";
 
 function formString(form: FormData, key: string) {
@@ -132,6 +134,32 @@ export async function saveCompetition(form: FormData) {
   });
   if (parsed.id) await revalidateCupById(parsed.id);
   else await revalidatePublic();
+}
+
+export async function saveRegulations(form: FormData) {
+  const user = await requireUser();
+  const competitionId = z.string().uuid().parse(formString(form, "competitionId"));
+  const [competition] = await getDb()
+    .select()
+    .from(competitions)
+    .where(eq(competitions.id, competitionId))
+    .limit(1);
+  if (!competition) throw new Error("Coppa non trovata.");
+  assertContentAccess(user, competition.cityId);
+  const blocks = parseBodyText(String(form.get("regulationsText") ?? ""));
+  await getDb()
+    .update(competitions)
+    .set({ regulationsBody: blocks.length > 0 ? blocks : null, updatedAt: new Date() })
+    .where(eq(competitions.id, competitionId));
+  await writeAudit({
+    userId: user.id,
+    action: "update",
+    entity: "competitions",
+    entityId: competitionId,
+    summary: `Aggiornato regolamento ${competition.name}`,
+  });
+  await revalidateCupById(competitionId);
+  refresh();
 }
 
 export async function saveCity(form: FormData) {
@@ -410,9 +438,14 @@ export async function savePost(form: FormData) {
 
   const id = formString(form, "id");
   const bodyRaw = formString(form, "body");
+  const bodyText = formString(form, "bodyText");
+  const kind = z.enum(["blog", "news", "notice"]).parse(formString(form, "kind") || "blog");
+  if (kind === "notice" && !competitionId) {
+    throw new Error("Un avviso di bacheca appartiene a una coppa.");
+  }
   const values = {
     competitionId,
-    kind: (formString(form, "kind") || "blog") as "blog" | "news",
+    kind,
     slug: formString(form, "slug"),
     title: formString(form, "title"),
     dek: formString(form, "dek"),
@@ -425,7 +458,7 @@ export async function savePost(form: FormData) {
     image,
     imageAlt: formString(form, "imageAlt"),
     imageCredit: formString(form, "imageCredit") || null,
-    body: JSON.parse(bodyRaw || "[]"),
+    body: bodyText ? parseBodyText(bodyText) : JSON.parse(bodyRaw || "[]"),
     published: form.get("published") === "on",
     updatedAt: new Date(),
   };
@@ -439,6 +472,7 @@ export async function savePost(form: FormData) {
     summary: `Salvato articolo ${values.title}`,
   });
   await revalidatePublic();
+  refresh();
 }
 
 export async function saveSponsor(form: FormData) {

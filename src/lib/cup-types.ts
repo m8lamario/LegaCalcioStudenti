@@ -3,10 +3,13 @@ import type { LocalCompetition } from "@/data/homeData";
 import type {
   CompetitionContacts,
   CupBlockKey,
+  PostBodyBlock,
   StandingsRules,
 } from "@/db/schema";
 import type { StandingRow } from "@/lib/standings";
 import type { CardRow, ScorerRow, TeamAttackDefense } from "@/lib/match-stats";
+import type { TicketPhase } from "@/lib/pass/pricing";
+import type { FormResult } from "@/lib/team-form";
 
 export type CupTeamRef = {
   id: string;
@@ -14,6 +17,13 @@ export type CupTeamRef = {
   name: string;
   logo: string | null;
   schoolSlug: string | null;
+  schoolName: string | null;
+};
+
+export type CupStandingRow = StandingRow & {
+  teamSlug: string | null;
+  teamLogo: string | null;
+  form: FormResult[];
 };
 
 export type CupMatchView = {
@@ -42,7 +52,21 @@ export type CupGroupStandings = {
   groupId: string;
   groupSlug: string;
   groupName: string;
-  rows: StandingRow[];
+  rows: CupStandingRow[];
+};
+
+export type CupKnockoutRound = {
+  label: string;
+  matches: CupMatchView[];
+};
+
+export type CupTeamListItem = CupTeamRef & {
+  groupId: string | null;
+  groupSlug: string | null;
+  groupName: string | null;
+  standing: { rank: number; points: number; played: number } | null;
+  nextMatch: CupMatchView | null;
+  lastMatch: CupMatchView | null;
 };
 
 export type CupSchoolCard = {
@@ -72,6 +96,38 @@ export type CupPhaseInfo = {
   endsOn: string | null;
 };
 
+export type CupRegulationsData = {
+  competition: CupCompetition;
+  body: PostBodyBlock[];
+  halfMinutes: number;
+  extraHalfMinutes: number;
+  extraTime: boolean;
+  penalties: boolean;
+  rules: StandingsRules;
+  phases: CupPhaseInfo[];
+};
+
+export type CupTicketDay = {
+  id: string;
+  day: string;
+  phase: TicketPhase;
+  priceCents: number;
+  label: string | null;
+};
+
+export type CupPassOffer = {
+  active: boolean;
+  priceCents: number;
+  saleEndsOn: string | null;
+  capPriceCents: number | null;
+};
+
+export type CupPassPageData = {
+  competition: CupCompetition;
+  offer: CupPassOffer | null;
+  days: CupTicketDay[];
+};
+
 export type CupMvp = {
   roundLabel: string;
   name: string;
@@ -87,6 +143,8 @@ export type CupCompetition = LocalCompetition & {
   contacts: CompetitionContacts | null;
   social: Record<string, string>;
   standingsRules: StandingsRules | null;
+  /** La lega ha un pass attivo o almeno una giornata a listino. */
+  passPage: boolean;
 };
 
 export type CupPageData = {
@@ -108,6 +166,7 @@ export type CupPageData = {
 export type CupTeamPageData = {
   competition: CupCompetition;
   team: CupTeamRef & { groupName: string | null };
+  standing: CupStandingRow | null;
   players: {
     id: string;
     name: string;
@@ -115,14 +174,15 @@ export type CupTeamPageData = {
     position: string | null;
   }[];
   matches: CupMatchView[];
+  nextMatch: CupMatchView | null;
   scorers: ScorerRow[];
   cards: CardRow[];
 };
 
 export type CupStatsData = {
   competition: CupCompetition;
-  scorers: ScorerRow[];
-  cards: CardRow[];
+  scorers: (ScorerRow & { teamName: string | null })[];
+  cards: (CardRow & { teamName: string | null })[];
   attack: TeamAttackDefense[];
   defense: TeamAttackDefense[];
 };

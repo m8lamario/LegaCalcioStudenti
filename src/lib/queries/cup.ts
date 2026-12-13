@@ -11,12 +11,14 @@ import {
   matchdayAwards,
   matchEvents,
   matches,
+  passOffers,
   phases,
   players,
   schools,
   siteSettings,
   staffMembers,
   teams,
+  ticketDays,
   venues,
   type CupBlockKey,
   type StandingsRules,
@@ -33,12 +35,16 @@ import { getPublishedPostsByCompetition } from "@/lib/queries/posts";
 import type {
   CupCompetition,
   CupGroupStandings,
+  CupKnockoutRound,
   CupMatchView,
   CupMvp,
   CupPageData,
+  CupPassPageData,
+  CupRegulationsData,
   CupSchoolCard,
   CupStaffMember,
   CupStatsData,
+  CupTeamListItem,
   CupTeamPageData,
   CupTeamRef,
   CupVenueInfo,
@@ -46,6 +52,7 @@ import type {
   MatchPageData,
   SchoolPageData,
 } from "@/lib/cup-types";
+import { teamForm } from "@/lib/team-form";
 
 const homeTeams = alias(teams, "home_teams");
 const awayTeams = alias(teams, "away_teams");
@@ -91,6 +98,7 @@ function toLocalCompetition(
 function toCupCompetition(
   competition: typeof competitions.$inferSelect,
   city: typeof cities.$inferSelect | null,
+  passPage = false,
 ): CupCompetition {
   return {
     ...toLocalCompetition(competition, city),
@@ -102,6 +110,7 @@ function toCupCompetition(
     contacts: competition.contacts,
     social: competition.social ?? {},
     standingsRules: competition.standingsRules,
+    passPage,
   };
 }
 
@@ -116,6 +125,7 @@ function teamRef(
     name: team.name,
     logo: team.logo,
     schoolSlug: school?.slug ?? null,
+    schoolName: school?.name ?? null,
   };
 }
 
@@ -153,6 +163,22 @@ function mapMatch(row: {
   };
 }
 
+async function loadPassPage(competitionId: string) {
+  const [[day], [offer]] = await Promise.all([
+    getDb()
+      .select({ id: ticketDays.id })
+      .from(ticketDays)
+      .where(eq(ticketDays.competitionId, competitionId))
+      .limit(1),
+    getDb()
+      .select({ id: passOffers.id })
+      .from(passOffers)
+      .where(and(eq(passOffers.competitionId, competitionId), eq(passOffers.active, true)))
+      .limit(1),
+  ]);
+  return Boolean(day || offer);
+}
+
 async function loadCompetition(slug: string) {
   const [row] = await getDb()
     .select({ competition: competitions, city: cities })
@@ -161,7 +187,11 @@ async function loadCompetition(slug: string) {
     .where(eq(competitions.slug, slug))
     .limit(1);
   if (!row || row.competition.status !== "published") return null;
-  return row;
+  return { ...row, passPage: await loadPassPage(row.competition.id) };
+}
+
+function cupOf(loaded: NonNullable<Awaited<ReturnType<typeof loadCompetition>>>) {
+  return toCupCompetition(loaded.competition, loaded.city, loaded.passPage);
 }
 
 async function loadMatches(competitionId: string, competitionSlug: string) {
@@ -267,6 +297,17 @@ async function loadGroupStandings(
     .from(teams)
     .where(eq(teams.competitionId, competitionId));
 
+  const teamById = new Map(teamRows.map((team) => [team.id, team]));
+  const formMatches = competitionMatches.map((match) => ({
+    status: match.status,
+    kickoffAt: match.kickoffAt,
+    roundNumber: match.roundNumber,
+    homeTeamId: match.homeTeam?.id ?? null,
+    awayTeamId: match.awayTeam?.id ?? null,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+  }));
+
   return groupRows
     .filter((row) => row.phase.kind === "group")
     .map(({ group }) => {
@@ -284,7 +325,12 @@ async function loadGroupStandings(
           status: match.status,
         })),
         rules,
-      );
+      ).map((row) => ({
+        ...row,
+        teamSlug: teamById.get(row.teamId)?.slug ?? null,
+        teamLogo: teamById.get(row.teamId)?.logo ?? null,
+        form: teamForm(row.teamId, formMatches),
+      }));
       return {
         groupId: group.id,
         groupSlug: group.slug,
@@ -293,6 +339,16 @@ async function loadGroupStandings(
       };
     })
     .filter((table) => table.rows.length > 0);
+}
+
+function knockoutRounds(matchList: CupMatchView[]): CupKnockoutRound[] {
+  const rounds = new Map<string, CupMatchView[]>();
+  for (const match of [...matchList].sort(sortUpcoming)) {
+    if (match.phaseKind !== "knockout") continue;
+    const label = match.roundLabel ?? match.phaseName ?? "Eliminazione diretta";
+    rounds.set(label, [...(rounds.get(label) ?? []), match]);
+  }
+  return [...rounds.entries()].map(([label, list]) => ({ label, matches: list }));
 }
 
 function visibleBlocksFromRows(
@@ -315,7 +371,7 @@ export async function getCupPageData(slug: string): Promise<CupPageData | null> 
 
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
-  const competition = toCupCompetition(loaded.competition, loaded.city);
+  const competition = cupOf(loaded);
   const [matchList, eventRows, blockRows, awardRows, schoolRows, venueRows, rules, phaseRows] =
     await Promise.all([
       loadMatches(loaded.competition.id, slug),
@@ -439,7 +495,7 @@ export async function getCupMatches(slug: string) {
       .map((team) => [team.slug, team]),
   ).values()].sort((a, b) => a.name.localeCompare(b.name, "it"));
   return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
+    competition: cupOf(loaded),
     matches: matchList,
     groups: groupOptions,
     teams: teamOptions,
@@ -456,30 +512,67 @@ export async function getCupStandingsPage(slug: string) {
     : [];
   const rules = await loadStandingsRules(loaded.competition);
   return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
+    competition: cupOf(loaded),
+    rules,
     standings: await loadGroupStandings(loaded.competition.id, matchList, rules),
-    knockout: matchList.filter((match) => match.phaseKind === "knockout"),
+    knockout: knockoutRounds(matchList),
   };
+}
+
+function nextAndLast(teamId: string, matchList: CupMatchView[]) {
+  const own = matchList.filter(
+    (match) => match.homeTeam?.id === teamId || match.awayTeam?.id === teamId,
+  );
+  const nextMatch =
+    own.filter((match) => match.status === "live").sort(sortUpcoming)[0] ??
+    own.filter((match) => match.status === "scheduled").sort(sortUpcoming)[0] ??
+    null;
+  const lastMatch = own.filter((match) => match.status === "finished").sort(sortFinished)[0] ?? null;
+  return { nextMatch, lastMatch };
 }
 
 export async function getCupTeams(slug: string) {
   "use cache";
-  cacheTag(cupTag(slug), cacheTags.competitions);
+  cacheTag(cupTag(slug), standingsTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
-  const rows = await getDb()
-    .select({ team: teams, school: schools, group: groups })
-    .from(teams)
-    .innerJoin(schools, eq(teams.schoolId, schools.id))
-    .leftJoin(groups, eq(teams.groupId, groups.id))
-    .where(eq(teams.competitionId, loaded.competition.id))
-    .orderBy(asc(teams.name));
-  return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
-    teams: rows.map((row) => ({
+  const resultsPublic = hasPublicCupResults(slug);
+  const [rows, matchList, rules] = await Promise.all([
+    getDb()
+      .select({ team: teams, school: schools, group: groups })
+      .from(teams)
+      .innerJoin(schools, eq(teams.schoolId, schools.id))
+      .leftJoin(groups, eq(teams.groupId, groups.id))
+      .where(eq(teams.competitionId, loaded.competition.id))
+      .orderBy(asc(groups.sortOrder), asc(groups.name), asc(teams.name)),
+    resultsPublic ? loadMatches(loaded.competition.id, slug) : Promise.resolve([]),
+    loadStandingsRules(loaded.competition),
+  ]);
+  const standings = resultsPublic
+    ? await loadGroupStandings(loaded.competition.id, matchList, rules)
+    : [];
+  const standingByTeam = new Map(
+    standings.flatMap((group) => group.rows.map((row) => [row.teamId, row] as const)),
+  );
+
+  const list: CupTeamListItem[] = rows.map((row) => {
+    const standing = standingByTeam.get(row.team.id);
+    return {
       ...teamRef(row.team, row.school)!,
+      groupId: row.group?.id ?? null,
+      groupSlug: row.group?.slug ?? null,
       groupName: row.group?.name ?? null,
-    })),
+      standing:
+        standing && standing.played > 0
+          ? { rank: standing.rank, points: standing.points, played: standing.played }
+          : null,
+      ...nextAndLast(row.team.id, matchList),
+    };
+  });
+
+  return {
+    competition: cupOf(loaded),
+    teams: list,
   };
 }
 
@@ -504,36 +597,45 @@ export async function getCupTeamPage(
     .limit(1);
   if (!teamRow) return null;
 
-  const [playerRows, matchList, eventRows] = await Promise.all([
+  const [playerRows, matchList, eventRows, rules] = await Promise.all([
     getDb().select().from(players).where(eq(players.teamId, teamRow.team.id)).orderBy(asc(players.number)),
     loadMatches(loaded.competition.id, competitionSlug),
     loadEventsForCompetition(loaded.competition.id),
+    loadStandingsRules(loaded.competition),
   ]);
 
   const resultsPublic = hasPublicCupResults(competitionSlug);
-  const teamMatches = resultsPublic
-    ? matchList.filter(
-        (match) => match.homeTeam?.id === teamRow.team.id || match.awayTeam?.id === teamRow.team.id,
-      )
-    : [];
+  const visibleMatches = resultsPublic ? matchList : [];
+  const teamMatches = visibleMatches.filter(
+    (match) => match.homeTeam?.id === teamRow.team.id || match.awayTeam?.id === teamRow.team.id,
+  );
   const teamEvents = resultsPublic
     ? eventRows.filter((row) => row.event.teamId === teamRow.team.id)
     : [];
+  const standings = resultsPublic
+    ? await loadGroupStandings(loaded.competition.id, visibleMatches, rules)
+    : [];
+  const standing =
+    standings
+      .flatMap((group) => group.rows)
+      .find((row) => row.teamId === teamRow.team.id && row.played > 0) ?? null;
 
   return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
+    competition: cupOf(loaded),
     team: {
       ...teamRef(teamRow.team, teamRow.school)!,
       groupName: teamRow.group?.name ?? null,
     },
+    standing,
     players: playerRows.map((player) => ({
       id: player.id,
       name: publicPlayerName(player),
       number: player.number,
       position: player.position,
     })),
-    matches: teamMatches,
-    scorers: computeScorers(toStatEvents(teamEvents)),
+    matches: teamMatches.filter((match) => match.status === "finished").sort(sortFinished),
+    nextMatch: nextAndLast(teamRow.team.id, teamMatches).nextMatch,
+    scorers: computeScorers(toStatEvents(teamEvents), 20),
     cards: computeCards(toStatEvents(teamEvents)),
   };
 }
@@ -562,10 +664,15 @@ export async function getCupStats(slug: string): Promise<CupStatsData | null> {
       )
     : { attack: [], defense: [] };
   const stats = resultsPublic ? toStatEvents(eventRows) : [];
+  const teamName = new Map(teamRows.map((team) => [team.id, team.name]));
+  const withTeam = <T extends { teamId: string | null }>(row: T) => ({
+    ...row,
+    teamName: row.teamId ? (teamName.get(row.teamId) ?? null) : null,
+  });
   return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
-    scorers: computeScorers(stats, 50),
-    cards: computeCards(stats),
+    competition: cupOf(loaded),
+    scorers: computeScorers(stats, 50).map(withTeam),
+    cards: computeCards(stats).map(withTeam),
     attack,
     defense,
   };
@@ -582,9 +689,16 @@ export async function getCupStaff(slug: string) {
     .where(eq(staffMembers.competitionId, loaded.competition.id))
     .orderBy(asc(staffMembers.sortOrder), asc(staffMembers.name));
   return {
-    competition: toCupCompetition(loaded.competition, loaded.city),
+    competition: cupOf(loaded),
     staff: rows as CupStaffMember[],
   };
+}
+
+export async function getCupCompetition(slug: string) {
+  "use cache";
+  cacheTag(cupTag(slug), cacheTags.competitions);
+  const loaded = await loadCompetition(slug);
+  return loaded ? cupOf(loaded) : null;
 }
 
 export async function getCupInfo(slug: string) {
@@ -597,8 +711,78 @@ export async function getCupInfo(slug: string) {
     venues: data.venues,
     social: data.competition.social,
     contacts: data.competition.contacts,
-    regulationsUrl: data.competition.regulationsUrl,
-    phases: data.phases,
+  };
+}
+
+function toPhaseInfo(phase: typeof phases.$inferSelect) {
+  return {
+    name: phase.name,
+    kind: phase.kind,
+    startsOn: toDateOnly(phase.startsOn),
+    endsOn: toDateOnly(phase.endsOn),
+  };
+}
+
+export async function getCupRegulations(slug: string): Promise<CupRegulationsData | null> {
+  "use cache";
+  cacheTag(cupTag(slug), cacheTags.competitions);
+  const loaded = await loadCompetition(slug);
+  if (!loaded) return null;
+  const [phaseRows, rules] = await Promise.all([
+    getDb()
+      .select()
+      .from(phases)
+      .where(eq(phases.competitionId, loaded.competition.id))
+      .orderBy(asc(phases.sortOrder), asc(phases.name)),
+    loadStandingsRules(loaded.competition),
+  ]);
+  return {
+    competition: cupOf(loaded),
+    body: loaded.competition.regulationsBody ?? [],
+    halfMinutes: loaded.competition.halfMinutes,
+    extraHalfMinutes: loaded.competition.extraHalfMinutes,
+    extraTime: phaseRows.some((phase) => phase.allowExtraTime),
+    penalties: phaseRows.some((phase) => phase.allowPenalties),
+    rules,
+    phases: phaseRows.map(toPhaseInfo),
+  };
+}
+
+export async function getCupPassPage(slug: string): Promise<CupPassPageData | null> {
+  "use cache";
+  cacheTag(cupTag(slug), cacheTags.competitions);
+  const loaded = await loadCompetition(slug);
+  if (!loaded) return null;
+  const [offerRows, dayRows] = await Promise.all([
+    getDb()
+      .select()
+      .from(passOffers)
+      .where(eq(passOffers.competitionId, loaded.competition.id))
+      .limit(1),
+    getDb()
+      .select()
+      .from(ticketDays)
+      .where(eq(ticketDays.competitionId, loaded.competition.id))
+      .orderBy(asc(ticketDays.day)),
+  ]);
+  const offer = offerRows[0];
+  return {
+    competition: cupOf(loaded),
+    offer: offer
+      ? {
+          active: offer.active,
+          priceCents: offer.priceCents,
+          saleEndsOn: toDateOnly(offer.saleEndsOn),
+          capPriceCents: offer.capPriceCents,
+        }
+      : null,
+    days: dayRows.map((day) => ({
+      id: day.id,
+      day: toDateOnly(day.day) ?? "",
+      phase: day.phase,
+      priceCents: day.priceCents,
+      label: day.label,
+    })),
   };
 }
 
@@ -786,7 +970,16 @@ export async function getSitemapCupPaths() {
     getPublishedMatchParams(),
     getPublishedSchoolParams(),
   ]);
-  const subpages = ["partite", "classifica", "squadre", "statistiche", "blog", "info"];
+  const subpages = [
+    "partite",
+    "classifica",
+    "squadre",
+    "statistiche",
+    "blog",
+    "bacheca",
+    "regolamento",
+    "info",
+  ];
   const paths = cups.flatMap(({ slug }) => [
     `/competizioni/${slug}`,
     ...subpages.map((page) => `/competizioni/${slug}/${page}`),

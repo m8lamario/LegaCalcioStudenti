@@ -65,7 +65,25 @@ export const matchGoalKindEnum = pgEnum("match_goal_kind", [
   "own_goal",
 ]);
 
-export const postKindEnum = pgEnum("post_kind", ["blog", "news"]);
+export const postKindEnum = pgEnum("post_kind", ["blog", "news", "notice"]);
+
+export const ticketPhaseEnum = pgEnum("ticket_phase", [
+  "gironi",
+  "playoff",
+  "ottavi",
+  "quarti",
+  "semi",
+  "finale",
+]);
+
+export const passStatusEnum = pgEnum("pass_status", [
+  "pending",
+  "active",
+  "revoked",
+  "refunded",
+]);
+
+export const passOriginEnum = pgEnum("pass_origin", ["online", "staff"]);
 
 export const phaseKindEnum = pgEnum("phase_kind", ["group", "knockout"]);
 
@@ -190,6 +208,7 @@ export const competitions = pgTable(
     ticketsUrl: text("tickets_url"),
     ticketsActive: boolean("tickets_active").notNull().default(false),
     regulationsUrl: text("regulations_url"),
+    regulationsBody: jsonb("regulations_body").$type<PostBodyBlock[]>(),
     contacts: jsonb("contacts").$type<CompetitionContacts>(),
     standingsRules: jsonb("standings_rules").$type<StandingsRules>(),
     halfMinutes: integer("half_minutes").notNull().default(25),
@@ -612,6 +631,94 @@ export const sessions = pgTable(
     uniqueIndex("sessions_token_hash_idx").on(table.tokenHash),
     index("sessions_user_idx").on(table.userId),
   ],
+);
+
+export const ticketDays = pgTable(
+  "ticket_days",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    phase: ticketPhaseEnum("phase").notNull().default("gironi"),
+    priceCents: integer("price_cents").notNull(),
+    label: text("label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ticket_days_competition_day_idx").on(table.competitionId, table.day),
+    index("ticket_days_competition_idx").on(table.competitionId),
+  ],
+);
+
+export const passOffers = pgTable(
+  "pass_offers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    active: boolean("active").notNull().default(false),
+    priceCents: integer("price_cents").notNull(),
+    saleEndsOn: date("sale_ends_on"),
+    capPriceCents: integer("cap_price_cents"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("pass_offers_competition_idx").on(table.competitionId)],
+);
+
+export const passes = pgTable(
+  "passes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    holderName: text("holder_name").notNull(),
+    email: text("email").notNull(),
+    status: passStatusEnum("status").notNull().default("pending"),
+    origin: passOriginEnum("origin").notNull(),
+    priceCents: integer("price_cents"),
+    stripeSessionId: text("stripe_session_id"),
+    walletUrl: text("wallet_url"),
+    issuedBy: uuid("issued_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("passes_code_idx").on(table.code),
+    uniqueIndex("passes_stripe_session_idx").on(table.stripeSessionId),
+    index("passes_competition_idx").on(table.competitionId),
+    index("passes_email_idx").on(table.email),
+  ],
+);
+
+export const holderLoginTokens = pgTable(
+  "holder_login_tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("holder_login_tokens_hash_idx").on(table.tokenHash)],
+);
+
+export const holderSessions = pgTable(
+  "holder_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("holder_sessions_hash_idx").on(table.tokenHash)],
 );
 
 export const usersRelations = relations(users, ({ many }) => ({

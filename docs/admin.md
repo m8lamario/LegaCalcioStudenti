@@ -47,6 +47,25 @@ Pannello telefono per lo staff a bordo campo. Nessuna variabile extra.
 
 Il refertista non vede le partite di altre città. Dettagli in `docs/live-architecture.md`.
 
+## Abbonamenti (`/admin/abbonamenti`)
+
+1. Scegli la coppa e aggiungi le serate a listino: data, fase, prezzo in cassa. Le serate «Gironi» sono comprese nel pass.
+2. Imposta il pass: prezzo, fine vendita, tetto per il titolare dal play-off. Spunta «In vendita».
+3. In cassa: nome ed email, il pass nasce attivo e parte l’email con stampa, Google Wallet e link all’area.
+4. Al cancello: **Verifica pass** (anche per il refertista). Dice «Entra», l’importo da incassare oppure «Non valido».
+
+La pagina pubblica è `/competizioni/{slug}/abbonamenti`; i titolari ritrovano i pass su `/area` con un link via email.
+
+Per la vendita online:
+
+- `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`. Il webhook è `/api/stripe/webhook` con gli eventi `checkout.session.completed`, `checkout.session.async_payment_succeeded` e `charge.refunded`.
+- Senza queste variabili la pagina dice che il pass si prende in cassa.
+
+Per Google Wallet (facoltativo):
+
+- `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_CLIENT_EMAIL`, `GOOGLE_WALLET_PRIVATE_KEY` (chiave del service account, con `\n` al posto degli a capo).
+- Senza queste variabili il pulsante Wallet non compare e restano email e stampa.
+
 ## Variabili su Vercel
 
 Imposta su Production e Preview:
@@ -58,5 +77,7 @@ Imposta su Production e Preview:
 - `RESEND_API_KEY`
 - `AUTH_FROM_EMAIL`
 - `BLOB_READ_WRITE_TOKEN`
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (vendita online dei pass)
+- `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_CLIENT_EMAIL`, `GOOGLE_WALLET_PRIVATE_KEY` (facoltative)
 
 Non modificare dominio, DNS o protezione del progetto da qui: copia le variabili nel pannello Vercel.
