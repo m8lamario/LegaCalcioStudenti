@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/admin/scuole", label: "Scuole" },
   { href: "/admin/squadre", label: "Squadre" },
   { href: "/admin/giocatori", label: "Giocatori" },
+  { href: "/admin/giornate", label: "Giornate" },
   { href: "/admin/partite", label: "Partite" },
   { href: "/admin/live", label: "Diretta" },
   { href: "/admin/gironi", label: "Gironi" },
@@ -28,6 +29,7 @@ const LINKS = [
   { href: "/admin/home", label: "Home" },
   { href: "/admin/impostazioni", label: "Impostazioni" },
   { href: "/admin/utenti", label: "Utenti" },
+  { href: "/admin/integrazioni", label: "Integrazioni" },
   { href: "/admin/registro", label: "Registro" },
 ];
 
@@ -58,7 +60,9 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
         <ul className={styles.list}>
           {LINKS.filter((link) => {
             if (user.role === "refertista") {
-              return ["/admin", "/admin/partite", "/admin/live", "/admin/mvp"].includes(link.href);
+              return ["/admin", "/admin/giornate", "/admin/partite", "/admin/live", "/admin/mvp"].includes(
+                link.href,
+              );
             }
             if (user.role === "staff_citta") {
               return !["/admin/utenti", "/admin/impostazioni"].includes(link.href);

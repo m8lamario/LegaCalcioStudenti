@@ -77,6 +77,10 @@ async function Content() {
           <input className={styles.input} name="season" />
         </label>
         <label className={styles.label}>
+          editionId piattaforma-lcs (manuale, facoltativo)
+          <input className={styles.input} name="editionId" />
+        </label>
+        <label className={styles.label}>
           Stato
           <select className={styles.select} name="status" defaultValue="published">
             <option value="draft">draft</option>

@@ -12,6 +12,8 @@ import {
 import { writeAudit } from "@/lib/admin/audit";
 import { revalidateCupById, revalidateLive } from "@/lib/admin/revalidate";
 import { canManageMatches, type CityScopedUser } from "@/lib/auth/access";
+import { deliverDueOutbox } from "@/lib/integrations/deliver";
+import { bumpMatchVersion, enqueueMatchWebhook } from "@/lib/integrations/enqueue";
 import { applyClockAction, clockFromMatch, displayMinute } from "./clock";
 import { computeMatchScore } from "./score";
 import { loadLiveSnapshot } from "./snapshot";
@@ -132,12 +134,13 @@ export async function applyLiveCommand(
       .returning({ clientId: liveCommands.clientId });
 
     if (inserted.length === 0) {
-      return { duplicate: true as const };
+      return { duplicate: true as const, sportEventId: null };
     }
 
     const now = Date.now();
     let match = context.match;
     let didMutate = true;
+    let sportEventId: string | null = null;
 
     if (command.kind.startsWith("clock.")) {
       const action = command.kind.slice("clock.".length) as ClockAction;
@@ -182,22 +185,27 @@ export async function applyLiveCommand(
             .limit(1);
           shirtNumber = player?.number ?? null;
         }
-        await tx.insert(matchEvents).values({
-          matchId: match.id,
-          teamId: payload.teamId ?? null,
-          playerId: payload.playerId ?? null,
-          assistPlayerId: payload.assistPlayerId ?? null,
-          playerOutId: payload.playerOutId ?? null,
-          type,
-          minute,
-          note: payload.note ?? null,
-          goalKind: (payload.goalKind ?? "regular") as GoalKind,
-          shirtNumber,
-          clientId: command.clientId,
-          shootout: Boolean(payload.shootout) || match.clockPeriod === "penalties",
-        });
+        const [created] = await tx
+          .insert(matchEvents)
+          .values({
+            matchId: match.id,
+            teamId: payload.teamId ?? null,
+            playerId: payload.playerId ?? null,
+            assistPlayerId: payload.assistPlayerId ?? null,
+            playerOutId: payload.playerOutId ?? null,
+            type,
+            minute,
+            note: payload.note ?? null,
+            goalKind: (payload.goalKind ?? "regular") as GoalKind,
+            shirtNumber,
+            clientId: command.clientId,
+            shootout: Boolean(payload.shootout) || match.clockPeriod === "penalties",
+          })
+          .returning({ id: matchEvents.id });
+        sportEventId = created?.id ?? null;
         match = await refreshScore(tx, match);
       } else if (command.kind === "event.update" && payload.id) {
+        sportEventId = payload.id;
         await tx
           .update(matchEvents)
           .set({
@@ -216,6 +224,7 @@ export async function applyLiveCommand(
           .where(and(eq(matchEvents.id, payload.id), eq(matchEvents.matchId, match.id)));
         match = await refreshScore(tx, match);
       } else if (command.kind === "event.delete" && payload.id) {
+        sportEventId = payload.id;
         await tx
           .update(matchEvents)
           .set({ deletedAt: new Date() })
@@ -229,6 +238,7 @@ export async function applyLiveCommand(
           .orderBy(desc(matchEvents.createdAt))
           .limit(1);
         if (last) {
+          sportEventId = last.id;
           await tx
             .update(matchEvents)
             .set({ deletedAt: new Date() })
@@ -238,7 +248,7 @@ export async function applyLiveCommand(
       }
     }
 
-    return { duplicate: false as const, match, kind: command.kind, didMutate };
+    return { duplicate: false as const, match, kind: command.kind, didMutate, sportEventId };
   });
 
   if (!applied.duplicate) {
@@ -249,6 +259,88 @@ export async function applyLiveCommand(
       entityId: command.matchId,
       summary: `${command.kind} su partita`,
     });
+    if (applied.didMutate) {
+      const updated = await bumpMatchVersion(db, command.matchId);
+      const version = updated?.version ?? context.match.version + 1;
+      const editionId = context.competition.editionId;
+      const matchId = command.matchId;
+      const competitionId = context.competition.id;
+      await db.transaction(async (tx) => {
+        if (command.kind === "clock.start") {
+          await enqueueMatchWebhook(tx, {
+            kind: "match.started",
+            matchId,
+            competitionId,
+            editionId,
+            version,
+            data: {
+              matchId,
+              version,
+              status: updated?.status ?? "live",
+              clockPeriod: updated?.clockPeriod ?? "first",
+            },
+          });
+        }
+        if (command.kind === "clock.finish") {
+          await enqueueMatchWebhook(tx, {
+            kind: "match.finished",
+            matchId,
+            competitionId,
+            editionId,
+            version,
+            data: {
+              matchId,
+              version,
+              homeScore: updated?.homeScore ?? null,
+              awayScore: updated?.awayScore ?? null,
+              homePenaltyScore: updated?.homePenaltyScore ?? 0,
+              awayPenaltyScore: updated?.awayPenaltyScore ?? 0,
+              status: "finished",
+            },
+          });
+        }
+        if (command.kind.startsWith("clock.")) {
+          await enqueueMatchWebhook(tx, {
+            kind: "match.status",
+            matchId,
+            competitionId,
+            editionId,
+            version,
+            data: {
+              matchId,
+              version,
+              status: updated?.status ?? context.match.status,
+              clockPeriod: updated?.clockPeriod ?? context.match.clockPeriod,
+            },
+          });
+        } else {
+          const payload = eventPayloadSchema.parse(command.payload ?? {});
+          await enqueueMatchWebhook(tx, {
+            kind: "match.event",
+            matchId,
+            competitionId,
+            editionId,
+            version,
+            data: {
+              matchId,
+              version,
+              eventId: applied.sportEventId ?? null,
+              type: payload.type ?? command.kind,
+              minute: payload.minute ?? null,
+              teamId: payload.teamId ?? null,
+              goalKind: payload.goalKind ?? null,
+              shootout: payload.shootout ?? false,
+              deleted: command.kind === "event.delete" || command.kind === "event.undo",
+            },
+          });
+        }
+      });
+      try {
+        await deliverDueOutbox(10);
+      } catch {
+        // outbox retry is opportunistic
+      }
+    }
   }
 
   const snapshot = await loadLiveSnapshot(command.matchId);

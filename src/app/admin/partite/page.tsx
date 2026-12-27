@@ -4,6 +4,8 @@ import {
   competitions,
   groups,
   matchEvents,
+  matchdays,
+  matchdayWindows,
   matches,
   phases,
   players,
@@ -14,6 +16,7 @@ import { deleteEntity, saveMatch } from "@/lib/admin/actions";
 import { deleteMatchEvent, saveMatchEvent } from "@/lib/admin/cup-actions";
 import { requireUser } from "@/lib/auth/guards";
 import { canManageMatches } from "@/lib/auth/session";
+import { windowAssignmentLabel, windowsForAssignment } from "@/lib/matchdays/window-options";
 import { AdminRoute } from "../AdminRoute";
 import styles from "../admin.module.css";
 
@@ -28,7 +31,7 @@ export default function AdminMatchesPage() {
 async function Content() {
   const user = await requireUser();
   const db = getDb();
-  const [cups, phaseRows, groupRows, teamRows, venueRows, playerRows, eventRows, rows] =
+  const [cups, phaseRows, groupRows, teamRows, venueRows, playerRows, eventRows, dayRows, windowRows, rows] =
     await Promise.all([
       db.select().from(competitions),
       db.select().from(phases),
@@ -37,12 +40,18 @@ async function Content() {
       db.select().from(venues),
       db.select().from(players),
       db.select().from(matchEvents),
+      db.select().from(matchdays),
+      db.select().from(matchdayWindows),
       db.select().from(matches).orderBy(desc(matches.roundNumber)),
     ]);
   const visibleCups = cups.filter((cup) => canManageMatches(user, cup.cityId));
   const visibleIds = new Set(visibleCups.map((cup) => cup.id));
   const visibleMatches = rows.filter((row) => visibleIds.has(row.competitionId));
+  const visibleDays = dayRows.filter((day) => visibleIds.has(day.competitionId));
   const teamName = new Map(teamRows.map((team) => [team.id, team.name]));
+  const cupName = new Map(cups.map((cup) => [cup.id, cup.name]));
+  const venueName = new Map(venueRows.map((venue) => [venue.id, venue.name]));
+  const dayById = new Map(dayRows.map((day) => [day.id, day]));
 
   return (
     <section>
@@ -63,6 +72,8 @@ async function Content() {
             <input type="hidden" name="awayTeamId" value={row.awayTeamId ?? ""} />
             <input type="hidden" name="roundLabel" value={row.roundLabel ?? ""} />
             <input type="hidden" name="dateLabel" value={row.dateLabel ?? ""} />
+            <input type="hidden" name="matchdayId" value={row.matchdayId ?? ""} />
+            <input type="hidden" name="windowId" value={row.windowId ?? ""} />
             <label className={styles.label}>
               Stato
               <select className={styles.select} name="status" defaultValue={row.status}>
@@ -205,12 +216,35 @@ async function Content() {
           </select>
         </label>
         <label className={styles.label}>
-          Turno
-          <input className={styles.input} name="roundLabel" />
+          Giornata
+          <select className={styles.select} name="matchdayId" required>
+            <option value="">Seleziona giornata</option>
+            {dayRows.map((day) => (
+              <option key={day.id} value={day.id}>
+                {day.label} (#{day.number})
+              </option>
+            ))}
+          </select>
         </label>
         <label className={styles.label}>
-          Giornata n.
-          <input className={styles.input} name="roundNumber" />
+          Finestra
+          <select className={styles.select} name="windowId">
+            <option value="">—</option>
+            {windowsForAssignment({ windows: windowRows, matchdays: visibleDays }).map((window) => {
+              const day = dayById.get(window.matchdayId);
+              return (
+                <option key={window.id} value={window.id}>
+                  {windowAssignmentLabel({
+                    competitionName: cupName.get(day?.competitionId ?? ""),
+                    matchdayLabel: day?.label,
+                    matchdayNumber: day?.number,
+                    venueName: venueName.get(window.venueId),
+                    date: window.date,
+                  })}
+                </option>
+              );
+            })}
+          </select>
         </label>
         <label className={styles.label}>
           Data etichetta
