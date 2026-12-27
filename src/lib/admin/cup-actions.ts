@@ -9,6 +9,7 @@ import {
   groups,
   matchEvents,
   matchdayAwards,
+  matchdays,
   matches,
   phases,
   sponsorClicks,
@@ -157,9 +158,20 @@ export async function saveMatchdayAward(form: FormData) {
   const competitionId = formString(form, "competitionId");
   assertContentAccess(user, await competitionCity(competitionId));
   const id = formString(form, "id");
+  const matchdayId = formString(form, "matchdayId") || null;
+  let roundLabel = formString(form, "roundLabel");
+  if (matchdayId) {
+    const [day] = await getDb().select().from(matchdays).where(eq(matchdays.id, matchdayId)).limit(1);
+    if (!day || day.competitionId !== competitionId) {
+      throw new Error("La giornata non appartiene a questa coppa.");
+    }
+    roundLabel = day.label;
+  }
+  if (!roundLabel) throw new Error("Indica una giornata o un turno.");
   const values = {
     competitionId,
-    roundLabel: formString(form, "roundLabel"),
+    roundLabel,
+    matchdayId,
     playerId: formString(form, "playerId") || null,
     note: formString(form, "note") || null,
   };

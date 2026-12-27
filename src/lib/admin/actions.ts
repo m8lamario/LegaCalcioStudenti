@@ -9,6 +9,8 @@ import {
   cities,
   competitions,
   homeBlocks,
+  matchdays,
+  matchdayWindows,
   matches,
   phases,
   players,
@@ -25,6 +27,15 @@ import {
 import { writeAudit } from "@/lib/admin/audit";
 import { revalidateCupById, revalidatePublic } from "@/lib/admin/revalidate";
 import { assertAdmin, assertCityAccess, assertContentAccess, requireUser } from "@/lib/auth/guards";
+import { deliverDueOutbox } from "@/lib/integrations/deliver";
+import {
+  enqueueCancelledForDispatchedMatchdays,
+  enqueueCompetitionWebhook,
+  enqueueMatchdaysAfterPhaseKindChange,
+  enqueueMatchdaysAfterVenueRename,
+  enqueueMatchScheduleUpdated,
+  enqueueMatchWebhook,
+} from "@/lib/integrations/enqueue";
 import { slugify } from "@/lib/slug";
 
 function formString(form: FormData, key: string) {
@@ -58,6 +69,7 @@ export async function saveCompetition(form: FormData) {
       halfMinutes: z.coerce.number().int().min(5).max(45).default(25),
       extraHalfMinutes: z.coerce.number().int().min(5).max(20).default(10),
       sortOrder: z.coerce.number().int().default(0),
+      editionId: z.string().optional(),
     })
     .parse({
       id: formString(form, "id"),
@@ -83,10 +95,28 @@ export async function saveCompetition(form: FormData) {
       halfMinutes: formString(form, "halfMinutes") || "25",
       extraHalfMinutes: formString(form, "extraHalfMinutes") || "10",
       sortOrder: formString(form, "sortOrder") || "0",
+      editionId: formString(form, "editionId"),
     });
 
   assertContentAccess(user, parsed.cityId || null);
   const db = getDb();
+  const editionId = parsed.editionId?.trim() || null;
+  let previousStatus: typeof competitions.$inferSelect.status | null = null;
+  let previousEditionId: string | null = null;
+  if (parsed.id) {
+    const [existing] = await db.select().from(competitions).where(eq(competitions.id, parsed.id)).limit(1);
+    if (existing) {
+      previousStatus = existing.status;
+      previousEditionId = existing.editionId;
+      const days = await db.select().from(matchdays).where(eq(matchdays.competitionId, existing.id));
+      const anyDispatched = days.some((row) => row.dispatchState === "dispatched");
+      if (anyDispatched && existing.editionId !== editionId) {
+        throw new Error(
+          "editionId non si modifica dopo il primo invio a lcs-pass. Annulla la giornata e creane una nuova.",
+        );
+      }
+    }
+  }
   const values = {
     slug: parsed.slug,
     name: parsed.name,
@@ -114,11 +144,25 @@ export async function saveCompetition(form: FormData) {
     halfMinutes: parsed.halfMinutes,
     extraHalfMinutes: parsed.extraHalfMinutes,
     sortOrder: parsed.sortOrder,
+    editionId,
     updatedAt: new Date(),
   };
 
   if (parsed.id) {
-    await db.update(competitions).set(values).where(eq(competitions.id, parsed.id));
+    const competitionId = parsed.id;
+    await db.update(competitions).set(values).where(eq(competitions.id, competitionId));
+    const unpublished =
+      previousStatus === "published" && (parsed.status === "draft" || parsed.status === "archived");
+    if (unpublished) {
+      await db.transaction(async (tx) => {
+        await enqueueCompetitionWebhook(tx, {
+          kind: "competition.unpublished",
+          competitionId,
+          editionId: editionId ?? previousEditionId,
+          data: { competitionId, status: parsed.status },
+        });
+      });
+    }
   } else {
     await db.insert(competitions).values(values);
   }
@@ -132,6 +176,7 @@ export async function saveCompetition(form: FormData) {
   });
   if (parsed.id) await revalidateCupById(parsed.id);
   else await revalidatePublic();
+  await deliverDueOutbox(10);
 }
 
 export async function saveCity(form: FormData) {
@@ -210,8 +255,19 @@ export async function savePhase(form: FormData) {
     allowPenalties: form.get("allowPenalties") === "on",
     sortOrder: Number(formString(form, "sortOrder") || "0"),
   };
-  if (id) await getDb().update(phases).set(values).where(eq(phases.id, id));
-  else await getDb().insert(phases).values(values);
+  const [existingPhase] = id
+    ? await getDb().select().from(phases).where(eq(phases.id, id)).limit(1)
+    : [];
+  if (id && existingPhase && existingPhase.kind !== values.kind) {
+    await getDb().transaction(async (tx) => {
+      await tx.update(phases).set(values).where(eq(phases.id, id));
+      await enqueueMatchdaysAfterPhaseKindChange(tx, id);
+    });
+  } else if (id) {
+    await getDb().update(phases).set(values).where(eq(phases.id, id));
+  } else {
+    await getDb().insert(phases).values(values);
+  }
   await writeAudit({
     userId: user.id,
     action: id ? "update" : "create",
@@ -220,6 +276,7 @@ export async function savePhase(form: FormData) {
     summary: `Salvata fase ${values.name}`,
   });
   await revalidateCupById(competitionId);
+  await deliverDueOutbox(10);
 }
 
 export async function saveVenue(form: FormData) {
@@ -235,8 +292,19 @@ export async function saveVenue(form: FormData) {
     lon: formString(form, "lon") ? Number(formString(form, "lon")) : null,
     mapsUrl: formString(form, "mapsUrl") || null,
   };
-  if (id) await getDb().update(venues).set(values).where(eq(venues.id, id));
-  else await getDb().insert(venues).values(values);
+  const [existingVenue] = id
+    ? await getDb().select().from(venues).where(eq(venues.id, id)).limit(1)
+    : [];
+  if (id && existingVenue && existingVenue.name !== values.name) {
+    await getDb().transaction(async (tx) => {
+      await tx.update(venues).set(values).where(eq(venues.id, id));
+      await enqueueMatchdaysAfterVenueRename(tx, id);
+    });
+  } else if (id) {
+    await getDb().update(venues).set(values).where(eq(venues.id, id));
+  } else {
+    await getDb().insert(venues).values(values);
+  }
   await writeAudit({
     userId: user.id,
     action: id ? "update" : "create",
@@ -244,6 +312,7 @@ export async function saveVenue(form: FormData) {
     entityId: id,
     summary: `Salvato campo ${values.name}`,
   });
+  await deliverDueOutbox(10);
 }
 
 export async function saveSchool(form: FormData) {
@@ -339,15 +408,45 @@ export async function saveMatch(form: FormData) {
     .limit(1);
   assertCityAccess(user, competition?.cityId);
   const id = formString(form, "id");
+  const matchdayId = formString(form, "matchdayId") || null;
+  const windowId = formString(form, "windowId") || null;
+  if (!id && !matchdayId) {
+    throw new Error("Le nuove partite devono essere assegnate a una giornata.");
+  }
+  let roundLabel = formString(form, "roundLabel") || null;
+  let roundNumber = formString(form, "roundNumber") ? Number(formString(form, "roundNumber")) : null;
+  let phaseId = formString(form, "phaseId") || null;
+  let venueId = formString(form, "venueId") || null;
+  if (matchdayId) {
+    const [day] = await getDb().select().from(matchdays).where(eq(matchdays.id, matchdayId)).limit(1);
+    if (!day || day.competitionId !== competitionId) {
+      throw new Error("La giornata non appartiene a questa coppa.");
+    }
+    roundLabel = day.label;
+    roundNumber = day.number;
+    phaseId = day.phaseId;
+    if (windowId) {
+      const [window] = await getDb().select().from(matchdayWindows).where(eq(matchdayWindows.id, windowId)).limit(1);
+      if (!window || window.matchdayId !== matchdayId) {
+        throw new Error("La finestra non appartiene alla giornata scelta.");
+      }
+      if (venueId && venueId !== window.venueId) {
+        throw new Error("L'impianto della partita non coincide con quello della finestra.");
+      }
+      venueId = window.venueId;
+    }
+  } else if (windowId) {
+    throw new Error("La finestra richiede una giornata.");
+  }
   const values = {
     competitionId,
-    phaseId: formString(form, "phaseId") || null,
+    phaseId,
     groupId: formString(form, "groupId") || null,
-    venueId: formString(form, "venueId") || null,
-    roundLabel: formString(form, "roundLabel") || null,
-    roundNumber: formString(form, "roundNumber")
-      ? Number(formString(form, "roundNumber"))
-      : null,
+    venueId,
+    matchdayId,
+    windowId,
+    roundLabel,
+    roundNumber,
     dateLabel: formString(form, "dateLabel") || null,
     homeTeamId: formString(form, "homeTeamId") || null,
     awayTeamId: formString(form, "awayTeamId") || null,
@@ -360,17 +459,35 @@ export async function saveMatch(form: FormData) {
       | "postponed",
   };
   const kickoffRaw = formString(form, "kickoffAt");
-  const payload = {
-    ...values,
-    ...(kickoffRaw ? { kickoffAt: new Date(kickoffRaw) } : {}),
-  };
   let matchId = id;
-  if (id) {
-    await getDb().update(matches).set(payload).where(eq(matches.id, id));
-  } else {
-    const [created] = await getDb().insert(matches).values(payload).returning();
-    matchId = created.id;
-  }
+  await getDb().transaction(async (tx) => {
+    if (id) {
+      const [existing] = await tx.select().from(matches).where(eq(matches.id, id)).limit(1);
+      await tx
+        .update(matches)
+        .set({
+          ...values,
+          ...(kickoffRaw ? { kickoffAt: new Date(kickoffRaw) } : {}),
+          version: (existing?.version ?? 1) + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(matches.id, id));
+      matchId = id;
+    } else {
+      const [created] = await tx
+        .insert(matches)
+        .values({
+          ...values,
+          ...(kickoffRaw ? { kickoffAt: new Date(kickoffRaw) } : {}),
+        })
+        .returning();
+      matchId = created.id;
+    }
+    const [saved] = await tx.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+    if (saved) {
+      await enqueueMatchScheduleUpdated(tx, saved, competition?.editionId ?? null);
+    }
+  });
   await writeAudit({
     userId: user.id,
     action: id ? "update" : "create",
@@ -382,6 +499,7 @@ export async function saveMatch(form: FormData) {
     matchId,
     teamIds: [values.homeTeamId, values.awayTeamId].filter(Boolean) as string[],
   });
+  await deliverDueOutbox(10);
 }
 
 export async function savePost(form: FormData) {
@@ -570,14 +688,48 @@ export async function deleteEntity(form: FormData) {
     case "competitions":
       assertContentAccess(user, null);
       if (user.role !== "admin") throw new Error("Solo admin può eliminare una coppa.");
-      await db.delete(competitions).where(eq(competitions.id, id));
+      await db.transaction(async (tx) => {
+        const [cup] = await tx.select().from(competitions).where(eq(competitions.id, id)).limit(1);
+        await enqueueCancelledForDispatchedMatchdays(tx, id);
+        await enqueueCompetitionWebhook(tx, {
+          kind: "competition.deleted",
+          competitionId: id,
+          editionId: cup?.editionId ?? null,
+          data: { competitionId: id },
+        });
+        await tx.delete(competitions).where(eq(competitions.id, id));
+      });
       break;
     case "posts":
       await db.delete(posts).where(eq(posts.id, id));
       break;
-    case "matches":
-      await db.delete(matches).where(eq(matches.id, id));
+    case "matches": {
+      const [row] = await db
+        .select({ match: matches, cityId: competitions.cityId, editionId: competitions.editionId })
+        .from(matches)
+        .innerJoin(competitions, eq(matches.competitionId, competitions.id))
+        .where(eq(matches.id, id))
+        .limit(1);
+      if (row) {
+        assertCityAccess(user, row.cityId);
+        await db.transaction(async (tx) => {
+          await enqueueMatchWebhook(tx, {
+            kind: "match.deleted",
+            matchId: id,
+            competitionId: row.match.competitionId,
+            editionId: row.editionId,
+            version: row.match.version,
+            data: {
+              matchId: id,
+              competitionId: row.match.competitionId,
+              version: row.match.version,
+            },
+          });
+          await tx.delete(matches).where(eq(matches.id, id));
+        });
+      }
       break;
+    }
     default:
       throw new Error("Entità non eliminabile da qui.");
   }
@@ -589,4 +741,5 @@ export async function deleteEntity(form: FormData) {
     summary: `Eliminato ${entity} ${id}`,
   });
   await revalidatePublic();
+  await deliverDueOutbox(10);
 }

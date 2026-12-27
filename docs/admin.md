@@ -31,8 +31,20 @@ npx tsx scripts/create-admin.ts tua@email "Mario"
 ## Ruoli
 
 - `admin`: tutto
-- `staff_citta`: solo le città assegnate
-- `refertista`: solo partite delle città assegnate
+- `staff_citta`: solo le città assegnate (giornate, coda integrazioni della propria città, contenuti)
+- `refertista`: partite e live delle città assegnate; può assegnare partite a una giornata, non crea giornate
+
+## Giornate (`/admin/giornate`)
+
+Numerazione libera, indipendente dalle date. Finestre con orari reali di varco e staff. Access policy derivata dalla fase (`group` → gratis, `knockout` → a pagamento). Senza `editionId` sulla coppa o senza finestre la giornata non viene inviata a lcs-pass. Le partite senza giornata restano in «Da assegnare».
+
+## Integrazioni (`/admin/integrazioni`)
+
+Mostra solo acceso/spento dei flag, senza segreti. Lo staff città vede solo le righe outbox delle proprie città. I pulsanti «Riprova invii falliti» e «Invia arretrati» sono riservati all'admin. Nessun cron: gli invii partono dopo un'azione admin o un comando live della console. Dettagli in `docs/integrazioni-blocco-1.md`.
+
+## editionId
+
+Campo manuale sulla coppa. Serve a lcs-pass. Non si modifica dopo il primo invio di una giornata di quel torneo.
 
 ## Diretta (`/admin/live`)
 

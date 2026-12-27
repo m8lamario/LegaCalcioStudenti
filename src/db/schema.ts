@@ -1,6 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -68,6 +69,47 @@ export const matchGoalKindEnum = pgEnum("match_goal_kind", [
 export const postKindEnum = pgEnum("post_kind", ["blog", "news"]);
 
 export const phaseKindEnum = pgEnum("phase_kind", ["group", "knockout"]);
+
+export const matchdayAccessPolicyEnum = pgEnum("matchday_access_policy", [
+  "group_free",
+  "knockout_paid",
+]);
+
+export const matchdayStatusEnum = pgEnum("matchday_status", [
+  "draft",
+  "scheduled",
+  "active",
+  "closed",
+  "cancelled",
+]);
+
+export const matchdayWindowStatusEnum = pgEnum("matchday_window_status", [
+  "draft",
+  "scheduled",
+  "open",
+  "closed",
+  "cancelled",
+]);
+
+export const matchdayDispatchStateEnum = pgEnum("matchday_dispatch_state", [
+  "never",
+  "dispatched",
+]);
+
+export const integrationTargetEnum = pgEnum("integration_target", [
+  "lcs_pass",
+  "leonessa_app",
+]);
+
+export const integrationOutboxStatusEnum = pgEnum("integration_outbox_status", [
+  "pending",
+  "sending",
+  "sent",
+  "failed",
+  "dead",
+  "skipped_disabled",
+  "superseded",
+]);
 
 export type StandingsTieBreaker =
   | "points"
@@ -195,11 +237,15 @@ export const competitions = pgTable(
     halfMinutes: integer("half_minutes").notNull().default(25),
     extraHalfMinutes: integer("extra_half_minutes").notNull().default(10),
     sortOrder: integer("sort_order").notNull().default(0),
+    editionId: text("edition_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("competitions_slug_idx").on(table.slug),
+    uniqueIndex("competitions_edition_id_idx")
+      .on(table.editionId)
+      .where(sql`${table.editionId} is not null`),
     index("competitions_city_idx").on(table.cityId),
     index("competitions_status_idx").on(table.status),
   ],
@@ -342,6 +388,9 @@ export const matches = pgTable(
     allowPenalties: boolean("allow_penalties").notNull().default(false),
     homePenaltyScore: integer("home_penalty_score").notNull().default(0),
     awayPenaltyScore: integer("away_penalty_score").notNull().default(0),
+    matchdayId: uuid("matchday_id").references(() => matchdays.id, { onDelete: "set null" }),
+    windowId: uuid("window_id").references(() => matchdayWindows.id, { onDelete: "set null" }),
+    version: integer("version").notNull().default(1),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -351,6 +400,8 @@ export const matches = pgTable(
     index("matches_group_idx").on(table.groupId),
     index("matches_kickoff_idx").on(table.kickoffAt),
     index("matches_status_idx").on(table.status),
+    index("matches_matchday_idx").on(table.matchdayId),
+    index("matches_window_idx").on(table.windowId),
   ],
 );
 
@@ -369,6 +420,69 @@ export const staffMembers = pgTable(
   (table) => [index("staff_members_competition_idx").on(table.competitionId)],
 );
 
+export const matchdays = pgTable(
+  "matchdays",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    phaseId: uuid("phase_id")
+      .notNull()
+      .references(() => phases.id, { onDelete: "restrict" }),
+    number: integer("number").notNull(),
+    label: text("label").notNull(),
+    accessPolicy: matchdayAccessPolicyEnum("access_policy").notNull(),
+    status: matchdayStatusEnum("status").notNull().default("draft"),
+    sourceVersion: integer("source_version").notNull().default(1),
+    dispatchState: matchdayDispatchStateEnum("dispatch_state").notNull().default("never"),
+    sentEditionId: text("sent_edition_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("matchdays_phase_number_idx").on(table.phaseId, table.number),
+    index("matchdays_competition_idx").on(table.competitionId),
+    index("matchdays_phase_idx").on(table.phaseId),
+    index("matchdays_status_idx").on(table.status),
+  ],
+);
+
+export const matchdayWindows = pgTable(
+  "matchday_windows",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    matchdayId: uuid("matchday_id")
+      .notNull()
+      .references(() => matchdays.id, { onDelete: "cascade" }),
+    venueId: uuid("venue_id")
+      .notNull()
+      .references(() => venues.id, { onDelete: "restrict" }),
+    date: date("date").notNull(),
+    gateOpensAt: timestamp("gate_opens_at", { withTimezone: true }).notNull(),
+    gateClosesAt: timestamp("gate_closes_at", { withTimezone: true }).notNull(),
+    staffCheckInFrom: timestamp("staff_check_in_from", { withTimezone: true }).notNull(),
+    staffCheckInUntil: timestamp("staff_check_in_until", { withTimezone: true }).notNull(),
+    status: matchdayWindowStatusEnum("status").notNull().default("draft"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("matchday_windows_slot_idx").on(
+      table.matchdayId,
+      table.venueId,
+      table.gateOpensAt,
+    ),
+    index("matchday_windows_matchday_idx").on(table.matchdayId),
+    index("matchday_windows_venue_date_idx").on(table.venueId, table.date),
+    check("matchday_windows_gate_order", sql`${table.gateOpensAt} < ${table.gateClosesAt}`),
+    check(
+      "matchday_windows_staff_order",
+      sql`${table.staffCheckInFrom} < ${table.staffCheckInUntil}`,
+    ),
+  ],
+);
+
 export const matchdayAwards = pgTable(
   "matchday_awards",
   {
@@ -379,8 +493,62 @@ export const matchdayAwards = pgTable(
     roundLabel: text("round_label").notNull(),
     playerId: uuid("player_id").references(() => players.id, { onDelete: "set null" }),
     note: text("note"),
+    matchdayId: uuid("matchday_id").references(() => matchdays.id, { onDelete: "set null" }),
   },
-  (table) => [index("matchday_awards_competition_idx").on(table.competitionId)],
+  (table) => [
+    index("matchday_awards_competition_idx").on(table.competitionId),
+    uniqueIndex("matchday_awards_matchday_idx")
+      .on(table.matchdayId)
+      .where(sql`${table.matchdayId} is not null`),
+  ],
+);
+
+export const s2sNonces = pgTable("s2s_nonces", {
+  nonce: text("nonce").primaryKey(),
+  serviceId: text("service_id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const s2sInbox = pgTable(
+  "s2s_inbox",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    serviceId: text("service_id").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    responseCode: integer("response_code").notNull(),
+    responseBody: jsonb("response_body").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("s2s_inbox_service_key_idx").on(table.serviceId, table.idempotencyKey),
+  ],
+);
+
+export const integrationOutbox = pgTable(
+  "integration_outbox",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    target: integrationTargetEnum("target").notNull(),
+    kind: text("kind").notNull(),
+    aggregateType: text("aggregate_type").notNull(),
+    aggregateId: text("aggregate_id").notNull(),
+    sourceVersion: integer("source_version"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    payload: text("payload").notNull(),
+    status: integrationOutboxStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastErrorCode: text("last_error_code"),
+    lastErrorDetail: text("last_error_detail"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("integration_outbox_idempotency_idx").on(table.idempotencyKey),
+    index("integration_outbox_status_attempt_idx").on(table.status, table.nextAttemptAt),
+    index("integration_outbox_target_aggregate_idx").on(table.target, table.aggregateId),
+  ],
 );
 
 export const competitionBlocks = pgTable(
@@ -638,6 +806,26 @@ export const competitionsRelations = relations(competitions, ({ one, many }) => 
   teams: many(teams),
   matches: many(matches),
   posts: many(posts),
+  matchdays: many(matchdays),
+}));
+
+export const matchdaysRelations = relations(matchdays, ({ one, many }) => ({
+  competition: one(competitions, {
+    fields: [matchdays.competitionId],
+    references: [competitions.id],
+  }),
+  phase: one(phases, { fields: [matchdays.phaseId], references: [phases.id] }),
+  windows: many(matchdayWindows),
+  matches: many(matches),
+}));
+
+export const matchdayWindowsRelations = relations(matchdayWindows, ({ one, many }) => ({
+  matchday: one(matchdays, {
+    fields: [matchdayWindows.matchdayId],
+    references: [matchdays.id],
+  }),
+  venue: one(venues, { fields: [matchdayWindows.venueId], references: [venues.id] }),
+  matches: many(matches),
 }));
 
 export const postsRelations = relations(posts, ({ one }) => ({

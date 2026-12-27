@@ -40,9 +40,14 @@ async function seed() {
   await db.delete(schema.liveCommands);
   await db.delete(schema.matchEvents);
   await db.delete(schema.matchdayAwards);
+  await db.delete(schema.integrationOutbox);
+  await db.delete(schema.s2sInbox);
+  await db.delete(schema.s2sNonces);
   await db.delete(schema.competitionBlocks);
   await db.delete(schema.staffMembers);
   await db.delete(schema.matches);
+  await db.delete(schema.matchdayWindows);
+  await db.delete(schema.matchdays);
   await db.delete(schema.players);
   await db.delete(schema.teams);
   await db.delete(schema.groups);
@@ -115,6 +120,7 @@ async function seed() {
         regulationsUrl: cup.slug === "mole-cup" ? "/terms" : null,
         standingsRules: DEFAULT_STANDINGS_RULES,
         sortOrder: index,
+        editionId: cup.slug === "mole-cup" ? "edition-mole-finta-2026" : null,
       })
       .returning();
     competitionBySlug.set(cup.slug, created);
@@ -296,6 +302,8 @@ async function seed() {
     teamsByCup.set(snapshot.id, [...teamBySchool.values()]);
   }
 
+  const createdMatchdays = await seedMatchdaysAndWindows(db);
+
   const mole = competitionBySlug.get("mole-cup");
   const moleTeams = teamsByCup.get("mole-cup") ?? [];
   const moleMatch = firstFinishedByCup.get("mole-cup");
@@ -352,11 +360,51 @@ async function seed() {
       },
     ]);
 
+    const moleDay = createdMatchdays.find(
+      (day) => day.competitionId === mole.id && day.number === (moleMatch.roundNumber ?? 3),
+    );
     await db.insert(schema.matchdayAwards).values({
       competitionId: mole.id,
       roundLabel: moleMatch.roundLabel ?? "Giornata 3",
+      matchdayId: moleDay?.id ?? null,
       playerId: scorer.id,
       note: "Doppietta e partita in controllo",
+    });
+
+    const [knockout] = await db
+      .insert(schema.phases)
+      .values({
+        competitionId: mole.id,
+        slug: "eliminazione",
+        name: "Eliminazione",
+        kind: "knockout",
+        allowExtraTime: true,
+        allowPenalties: true,
+        sortOrder: 1,
+      })
+      .returning();
+    await db.insert(schema.matchdays).values({
+      competitionId: mole.id,
+      phaseId: knockout.id,
+      number: 1,
+      label: "Quarti",
+      accessPolicy: "knockout_paid",
+      status: "draft",
+    });
+
+    await db.insert(schema.matches).values({
+      competitionId: mole.id,
+      phaseId: knockout.id,
+      roundLabel: "Da assegnare senza numero",
+      roundNumber: null,
+      status: "scheduled",
+    });
+    await db.insert(schema.matches).values({
+      competitionId: mole.id,
+      phaseId: null,
+      roundLabel: "Amichevole senza fase",
+      roundNumber: 1,
+      status: "scheduled",
     });
 
     await db.insert(schema.staffMembers).values([
@@ -418,6 +466,85 @@ async function seed() {
   );
 
   await pool.end();
+}
+
+async function seedMatchdaysAndWindows(db: ReturnType<typeof drizzle>) {
+  const allMatches = await db.select().from(schema.matches);
+  const allPhases = await db.select().from(schema.phases);
+  const phaseById = new Map(allPhases.map((phase) => [phase.id, phase]));
+  const groups = new Map<string, typeof allMatches>();
+  for (const match of allMatches) {
+    if (!match.phaseId || match.roundNumber == null) continue;
+    const key = `${match.competitionId}:${match.phaseId}:${match.roundNumber}:${match.roundLabel ?? ""}`;
+    const list = groups.get(key) ?? [];
+    list.push(match);
+    groups.set(key, list);
+  }
+
+  const used = new Set<string>();
+  const created: (typeof schema.matchdays.$inferSelect)[] = [];
+  for (const [, group] of groups) {
+    const sample = group[0];
+    const phase = sample.phaseId ? phaseById.get(sample.phaseId) : undefined;
+    if (!phase) continue;
+    const uniqueKey = `${sample.phaseId}:${sample.roundNumber}`;
+    if (used.has(uniqueKey)) continue;
+    used.add(uniqueKey);
+    const allFinished = group.every((match) => match.status === "finished");
+    const anyLive = group.some((match) => match.status === "live");
+    const [day] = await db
+      .insert(schema.matchdays)
+      .values({
+        competitionId: sample.competitionId,
+        phaseId: sample.phaseId as string,
+        number: sample.roundNumber as number,
+        label: sample.roundLabel || `Giornata ${sample.roundNumber}`,
+        accessPolicy: phase.kind === "knockout" ? "knockout_paid" : "group_free",
+        status: allFinished ? "closed" : anyLive ? "active" : "scheduled",
+      })
+      .returning();
+    created.push(day);
+
+    const windowBySlot = new Map<string, string>();
+    for (const match of group) {
+      let windowId: string | null = null;
+      if (match.venueId && match.kickoffAt) {
+        const kickoff = match.kickoffAt;
+        const gateOpensAt = new Date(kickoff.getTime() - 60 * 60 * 1000);
+        const slot = `${day.id}:${match.venueId}:${gateOpensAt.toISOString()}`;
+        const existingId = windowBySlot.get(slot);
+        if (existingId) {
+          windowId = existingId;
+        } else {
+          const [window] = await db
+            .insert(schema.matchdayWindows)
+            .values({
+              matchdayId: day.id,
+              venueId: match.venueId,
+              date: kickoff.toISOString().slice(0, 10),
+              staffCheckInFrom: new Date(kickoff.getTime() - 90 * 60 * 1000),
+              gateOpensAt,
+              gateClosesAt: new Date(kickoff.getTime() + 150 * 60 * 1000),
+              staffCheckInUntil: new Date(kickoff.getTime() + 180 * 60 * 1000),
+              status: match.status === "finished" ? "closed" : "scheduled",
+            })
+            .returning();
+          windowId = window.id;
+          windowBySlot.set(slot, window.id);
+        }
+      }
+      await db
+        .update(schema.matches)
+        .set({
+          matchdayId: day.id,
+          windowId,
+          roundLabel: day.label,
+          roundNumber: day.number,
+        })
+        .where(eq(schema.matches.id, match.id));
+    }
+  }
+  return created;
 }
 
 seed().catch((error) => {
