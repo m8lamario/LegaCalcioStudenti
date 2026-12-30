@@ -5,6 +5,9 @@ export type StatEvent = {
   playerName?: string | null;
   playerNumber?: number | null;
   publicationConsent?: boolean;
+  statsAllowed?: boolean;
+  isLegacy?: boolean;
+  publicLabel?: string | null;
   goalKind?: "regular" | "penalty" | "own_goal" | null;
   shootout?: boolean;
   deletedAt?: string | Date | null;
@@ -34,8 +37,13 @@ export type TeamAttackDefense = {
   goalsAgainst: number;
 };
 
+function includeInPublicRankings(event: StatEvent) {
+  if (event.isLegacy) return true;
+  return event.statsAllowed !== false;
+}
+
 function publicName(event: StatEvent) {
-  if (event.publicationConsent) return event.playerName ?? "Giocatore";
+  if (event.publicLabel) return event.publicLabel;
   return event.playerNumber != null ? `#${event.playerNumber}` : "Giocatore";
 }
 
@@ -44,6 +52,7 @@ export function computeScorers(events: StatEvent[], limit = 5): ScorerRow[] {
   for (const event of events) {
     if (event.deletedAt || event.shootout || event.goalKind === "own_goal") continue;
     if (event.type !== "goal" || !event.playerId) continue;
+    if (!includeInPublicRankings(event)) continue;
     const current = map.get(event.playerId) ?? {
       playerId: event.playerId,
       name: publicName(event),
@@ -64,6 +73,7 @@ export function computeCards(events: StatEvent[]): CardRow[] {
     if ((event.type !== "yellow_card" && event.type !== "red_card") || !event.playerId) {
       continue;
     }
+    if (!includeInPublicRankings(event)) continue;
     const current = map.get(event.playerId) ?? {
       playerId: event.playerId,
       name: publicName(event),

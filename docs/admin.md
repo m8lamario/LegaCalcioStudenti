@@ -40,7 +40,19 @@ Numerazione libera, indipendente dalle date. Finestre con orari reali di varco e
 
 ## Integrazioni (`/admin/integrazioni`)
 
-Mostra solo acceso/spento dei flag, senza segreti. Lo staff città vede solo le righe outbox delle proprie città. I pulsanti «Riprova invii falliti» e «Invia arretrati» sono riservati all'admin. Nessun cron: gli invii partono dopo un'azione admin o un comando live della console. Dettagli in `docs/integrazioni-blocco-1.md`.
+Mostra solo acceso/spento dei flag, senza segreti. Lo staff città vede solo le righe outbox delle proprie città. I pulsanti «Riprova invii falliti» e «Invia arretrati» sono riservati all'admin. Dettagli Blocco 1 in `docs/integrazioni-blocco-1.md`; Blocco 4 (import rose, account giocatore, canali Leonessa, cron orario outbox) in `docs/integrazioni-blocco-4.md`.
+
+## Import rose (`/admin/import-rose`)
+
+Riservato all'admin. Bloccato se `PIATTAFORMA_LCS_EVENTS_ENABLED` o `PIATTAFORMA_LCS_IMPORT_ENABLED` non sono `true`. Preview, mappatura squadre, ack a chunk di 100, riconciliazione post-ack, unack con cancellazione dati personali, riconciliazione manuale da piattaforma-lcs.
+
+## Area giocatore (`/area-giocatore`)
+
+Login magic link isolato dal gestionale (`lcs_player_session`). Flag `PLAYER_ACCOUNTS_ENABLED`. Il cookie giocatore non apre `/admin`.
+
+## Mapping staff Leonessa
+
+In `/admin/integrazioni`: 1:1 tra `leonessaStaffId` e utente locale con gestione partite, etichetta opzionale, revoca.
 
 ## editionId
 
@@ -70,5 +82,20 @@ Imposta su Production e Preview:
 - `RESEND_API_KEY`
 - `AUTH_FROM_EMAIL`
 - `BLOB_READ_WRITE_TOKEN`
+- `PIATTAFORMA_LCS_BASE_URL`
+- `PIATTAFORMA_LCS_S2S_SECRET`
+- `PIATTAFORMA_LCS_S2S_KEY_ID`
+- `PIATTAFORMA_LCS_EVENTS_ENABLED`
+- `PIATTAFORMA_LCS_IMPORT_ENABLED`
+- `PLAYER_ACCOUNTS_ENABLED`
+- `PLAYER_PROFILES_ENABLED`
+- `LEONESSA_ROSTER_S2S_ENABLED`
+- `LEONESSA_LIVE_COMMANDS_ENABLED`
+- `LEONESSA_STAFF_LIVE_S2S_ENABLED`
+- `LEONESSA_FANTASY_S2S_ENABLED`
+- `OUTBOX_RETRY_CRON_ENABLED`
+- `CRON_SECRET`
 
-Non modificare dominio, DNS o protezione del progetto da qui: copia le variabili nel pannello Vercel.
+**Nota legale obbligatoria:** prima di attivare `LEONESSA_STAFF_LIVE_S2S_ENABLED` e `LEONESSA_FANTASY_S2S_ENABLED` (spenti fino all'attivazione del Blocco 5), il testo legale definitivo dei consensi su piattaforma-lcs deve coprire esplicitamente l'uso dei dati nel Fantasy e nelle votazioni in app. Il canale Fantasy copre sia il Fantasy sia le votazioni.
+
+Non modificare dominio, DNS o protezione del progetto da qui: copia le variabili nel pannello Vercel. Nomi dei flag Blocco 4: vedi `docs/integrazioni-blocco-4.md`. Mai valori dei segreti nel repo.

@@ -4,6 +4,11 @@ import { getDb } from "@/db";
 import { cities, competitions, matchEvents, matches, players, teams } from "@/db/schema";
 import { hasPublicCupResults } from "@/data/cupAwaiting";
 import { publicPlayerName } from "@/lib/player-name";
+import {
+  loadPreferencesByExternalUserIds,
+  prefsForExternalUser,
+} from "@/lib/player-preferences";
+import type { PlayerPrefsInput } from "@/lib/player-visibility";
 import { clockFromMatch, displayMinute } from "./clock";
 import { LIVE_ACTIVE_CACHE_KEY, rememberLive } from "./memory-cache";
 import type { LiveActiveItem, LiveSnapshot, PublicLiveEvent } from "./types";
@@ -17,6 +22,7 @@ function mapEvent(
   event: typeof matchEvents.$inferSelect,
   player: typeof players.$inferSelect | null,
   assist: typeof players.$inferSelect | null,
+  prefsMap: Map<string, PlayerPrefsInput>,
 ): PublicLiveEvent {
   return {
     id: event.id,
@@ -25,11 +31,17 @@ function mapEvent(
     note: event.note,
     teamId: event.teamId,
     playerName: player
-      ? publicPlayerName(player)
+      ? publicPlayerName(
+          player,
+          prefsForExternalUser(prefsMap, player.externalUserId),
+          "event",
+        )
       : event.shirtNumber != null
         ? `#${event.shirtNumber}`
         : "Giocatore",
-    assistName: assist ? publicPlayerName(assist) : null,
+    assistName: assist
+      ? publicPlayerName(assist, prefsForExternalUser(prefsMap, assist.externalUserId), "event")
+      : null,
     goalKind: event.goalKind,
     shootout: event.shootout,
     shirtNumber: event.shirtNumber,
@@ -65,6 +77,11 @@ export async function loadLiveSnapshot(matchId: string): Promise<LiveSnapshot | 
     .where(and(eq(matchEvents.matchId, matchId), isNull(matchEvents.deletedAt)))
     .orderBy(asc(matchEvents.minute), asc(matchEvents.createdAt));
 
+  const prefsMap = await loadPreferencesByExternalUserIds(
+    eventRows.flatMap((item) => [item.player?.externalUserId, item.assist?.externalUserId]).filter(
+      (id): id is string => Boolean(id),
+    ),
+  );
   const clock = clockFromMatch(row.match);
   const serverNow = Date.now();
   return {
@@ -82,7 +99,7 @@ export async function loadLiveSnapshot(matchId: string): Promise<LiveSnapshot | 
     clock,
     serverNow,
     minute: displayMinute(clock, serverNow),
-    events: eventRows.map((item) => mapEvent(item.event, item.player, item.assist)),
+    events: eventRows.map((item) => mapEvent(item.event, item.player, item.assist, prefsMap)),
     updatedAt: row.match.updatedAt.toISOString(),
     allowExtraTime: row.match.allowExtraTime,
     allowPenalties: row.match.allowPenalties,

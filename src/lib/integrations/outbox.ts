@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { competitions, integrationOutbox, matchdays, matches } from "@/db/schema";
-import { isLcsPassSyncEnabled, isLeonessaWebhooksEnabled } from "./flags";
+import { isLcsPassSyncEnabled, isLeonessaPrivacyWebhooksEnabled, isLeonessaWebhooksEnabled } from "./flags";
 
 export type OutboxTarget = "lcs_pass" | "leonessa_app";
 export type OutboxStatus =
@@ -31,12 +31,21 @@ export function backoffMs(attempts: number): number {
   return BACKOFF_MS[Math.min(attempts, BACKOFF_MS.length - 1)] ?? BACKOFF_MS[BACKOFF_MS.length - 1];
 }
 
-export function initialOutboxStatus(target: OutboxTarget): OutboxStatus {
+export function initialOutboxStatus(target: OutboxTarget, kind?: string): OutboxStatus {
   if (target === "lcs_pass") {
     return isLcsPassSyncEnabled() ? "pending" : "skipped_disabled";
   }
+  if (kind && PRIVACY_OUTBOX_KINDS.has(kind)) {
+    return isLeonessaPrivacyWebhooksEnabled() ? "pending" : "skipped_disabled";
+  }
   return isLeonessaWebhooksEnabled() ? "pending" : "skipped_disabled";
 }
+
+export const PRIVACY_OUTBOX_KINDS = new Set([
+  "roster.updated",
+  "player.visibility_updated",
+  "player.erased",
+]);
 
 type Executor = {
   insert: ReturnType<typeof getDb>["insert"];
@@ -45,7 +54,7 @@ type Executor = {
 };
 
 export async function enqueueOutbox(db: Executor, row: OutboxInsert) {
-  const status = initialOutboxStatus(row.target);
+  const status = initialOutboxStatus(row.target, row.kind);
   const [created] = await db
     .insert(integrationOutbox)
     .values({

@@ -113,6 +113,7 @@ export type CupTeamPageData = {
     name: string;
     number: number | null;
     position: string | null;
+    profileHref: string | null;
   }[];
   matches: CupMatchView[];
   scorers: ScorerRow[];

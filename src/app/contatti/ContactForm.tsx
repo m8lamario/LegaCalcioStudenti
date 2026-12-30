@@ -16,7 +16,7 @@ export function ContactForm() {
   if (state.ok) {
     return (
       <p className={styles.success} role="status">
-        Messaggio inviato. Ti rispondiamo all'email che hai indicato.
+        Messaggio inviato. Ti rispondiamo all&apos;email che hai indicato.
       </p>
     );
   }

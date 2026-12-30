@@ -13,7 +13,7 @@ import {
   teams,
   venues,
 } from "@/db/schema";
-import { computeAttackDefense } from "@/lib/match-stats";
+import { computeAttackDefense, computeCards, computeScorers } from "@/lib/match-stats";
 import { formatIsoOffset } from "@/lib/matchdays/iso";
 import {
   accessPolicyToJson,
@@ -220,6 +220,13 @@ export async function getS2SLive(matchId: string) {
   const [full] = await getDb().select().from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!full) throw new S2SError("MATCH_NOT_FOUND");
   const events = await getDb().select().from(matchEvents).where(eq(matchEvents.matchId, matchId));
+  const { isLeonessaRosterS2SEnabled, loadEventPlayerViews, maskPublicLiveEvent } = await import("./roster");
+  const rosterS2SEnabled = isLeonessaRosterS2SEnabled();
+  const views = rosterS2SEnabled
+    ? await loadEventPlayerViews(
+        events.flatMap((event) => [event.playerId, event.assistPlayerId, event.playerOutId]).filter((id): id is string => Boolean(id)),
+      )
+    : new Map();
   return {
     matchId: full.id,
     status: full.status,
@@ -231,15 +238,9 @@ export async function getS2SLive(matchId: string) {
     homePenaltyScore: full.homePenaltyScore,
     awayPenaltyScore: full.awayPenaltyScore,
     updatedAt: full.updatedAt.toISOString(),
-    events: events.map((event) => ({
-      eventId: event.id,
-      type: event.type,
-      minute: event.minute,
-      teamId: event.teamId,
-      goalKind: event.goalKind,
-      shootout: event.shootout,
-      deleted: Boolean(event.deletedAt),
-    })),
+    events: events.map((event) =>
+      maskPublicLiveEvent({ event, views, rosterS2SEnabled }),
+    ),
     calendar: match,
   };
 }
@@ -295,5 +296,37 @@ export async function getS2SStats(competitionId: string) {
     teamRows.map((team) => ({ id: team.id, name: team.name })),
     matchRows,
   );
-  return { attack, defense };
+  const { isLeonessaRosterS2SEnabled, loadEventPlayerViews } = await import("./roster");
+  if (!isLeonessaRosterS2SEnabled()) {
+    return { attack, defense };
+  }
+  const events = await getDb()
+    .select({ event: matchEvents })
+    .from(matchEvents)
+    .innerJoin(matches, eq(matchEvents.matchId, matches.id))
+    .where(eq(matches.competitionId, competitionId));
+  const views = await loadEventPlayerViews(
+    events.map((row) => row.event.playerId).filter((id): id is string => Boolean(id)),
+  );
+  const statEvents = events.map((row) => {
+    const view = row.event.playerId ? views.get(row.event.playerId) : undefined;
+    const includeId = Boolean(view && (view.isLegacy || view.statsAllowed));
+    return {
+      type: row.event.type,
+      playerId: includeId ? row.event.playerId : null,
+      teamId: row.event.teamId,
+      publicLabel: view?.matchLabel ?? null,
+      isLegacy: view?.isLegacy ?? true,
+      statsAllowed: view?.statsAllowed ?? true,
+      goalKind: row.event.goalKind,
+      shootout: row.event.shootout,
+      deletedAt: row.event.deletedAt,
+    };
+  });
+  return {
+    attack,
+    defense,
+    scorers: computeScorers(statEvents),
+    cards: computeCards(statEvents),
+  };
 }

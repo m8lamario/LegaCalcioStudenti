@@ -27,6 +27,11 @@ import { DEFAULT_STANDINGS_RULES } from "@/lib/standings";
 import { computeStandings } from "@/lib/standings";
 import { computeAttackDefense, computeCards, computeScorers } from "@/lib/match-stats";
 import { publicPlayerName } from "@/lib/player-name";
+import {
+  loadPreferencesByExternalUserIds,
+  prefsForExternalUser,
+} from "@/lib/player-preferences";
+import { resolvePublicPlayerView, type PlayerPrefsInput } from "@/lib/player-visibility";
 import { isUuid } from "@/lib/slug";
 import { hasPublicCupResults } from "@/data/cupAwaiting";
 import { getPublishedPostsByCompetition } from "@/lib/queries/posts";
@@ -229,25 +234,47 @@ async function loadEventsForCompetition(competitionId: string) {
     .where(eq(matches.competitionId, competitionId));
 }
 
+async function prefsForPlayers(
+  playerRows: Array<{ externalUserId: string | null } | null | undefined>,
+) {
+  return loadPreferencesByExternalUserIds(
+    playerRows
+      .map((player) => player?.externalUserId)
+      .filter((id): id is string => Boolean(id)),
+  );
+}
+
+function viewForPlayer(
+  player: typeof players.$inferSelect,
+  prefsMap: Map<string, PlayerPrefsInput>,
+) {
+  return resolvePublicPlayerView(player, prefsForExternalUser(prefsMap, player.externalUserId));
+}
+
 function toStatEvents(
   rows: {
     event: typeof matchEvents.$inferSelect;
     player: typeof players.$inferSelect | null;
   }[],
+  prefsMap: Map<string, PlayerPrefsInput>,
 ) {
   return rows
     .filter((row) => !row.event.deletedAt)
-    .map((row) => ({
-      type: row.event.type,
-      playerId: row.event.playerId,
-      teamId: row.event.teamId,
-      playerName: row.player?.name ?? null,
-      playerNumber: row.player?.number ?? null,
-      publicationConsent: row.player?.publicationConsent ?? false,
-      goalKind: row.event.goalKind,
-      shootout: row.event.shootout,
-      deletedAt: row.event.deletedAt,
-    }));
+    .map((row) => {
+      const view = row.player ? viewForPlayer(row.player, prefsMap) : null;
+      return {
+        type: row.event.type,
+        playerId: row.event.playerId,
+        teamId: row.event.teamId,
+        playerNumber: row.player?.number ?? null,
+        publicLabel: view?.matchLabel ?? null,
+        isLegacy: view?.isLegacy ?? true,
+        statsAllowed: view?.statsAllowed ?? true,
+        goalKind: row.event.goalKind,
+        shootout: row.event.shootout,
+        deletedAt: row.event.deletedAt,
+      };
+    });
 }
 
 async function loadGroupStandings(
@@ -381,16 +408,18 @@ export async function getCupPageData(slug: string): Promise<CupPageData | null> 
     });
   }
 
+  const prefsMap = await prefsForPlayers([
+    ...eventRows.map((row) => row.player),
+    ...awardRows.map((row) => row.player),
+  ]);
   const latestAward = awardRows[0];
   const mvp: CupMvp | null =
     hasPublicCupResults(slug) && latestAward
       ? {
           roundLabel: latestAward.award.roundLabel,
-          name: publicPlayerName({
-            name: latestAward.player?.name,
-            number: latestAward.player?.number,
-            publicationConsent: latestAward.player?.publicationConsent,
-          }),
+          name: latestAward.player
+            ? publicPlayerName(latestAward.player, prefsForExternalUser(prefsMap, latestAward.player.externalUserId))
+            : "Giocatore",
           note: latestAward.award.note,
         }
       : null;
@@ -403,7 +432,7 @@ export async function getCupPageData(slug: string): Promise<CupPageData | null> 
     lastResults: lastResults.slice(0, 6),
     upcoming: upcoming.slice(0, 6),
     standings: await loadGroupStandings(loaded.competition.id, visibleMatches, rules),
-    scorers: hasPublicCupResults(slug) ? computeScorers(toStatEvents(eventRows), 5) : [],
+    scorers: hasPublicCupResults(slug) ? computeScorers(toStatEvents(eventRows, prefsMap), 5) : [],
     mvp,
     posts: hasPublicCupResults(slug)
       ? (await getPublishedPostsByCompetition(slug)).slice(0, 3)
@@ -519,6 +548,7 @@ export async function getCupTeamPage(
   const teamEvents = resultsPublic
     ? eventRows.filter((row) => row.event.teamId === teamRow.team.id)
     : [];
+  const prefsMap = await prefsForPlayers([...playerRows, ...teamEvents.map((row) => row.player)]);
 
   return {
     competition: toCupCompetition(loaded.competition, loaded.city),
@@ -526,15 +556,19 @@ export async function getCupTeamPage(
       ...teamRef(teamRow.team, teamRow.school)!,
       groupName: teamRow.group?.name ?? null,
     },
-    players: playerRows.map((player) => ({
-      id: player.id,
-      name: publicPlayerName(player),
-      number: player.number,
-      position: player.position,
-    })),
+    players: playerRows
+      .map((player) => ({ player, view: viewForPlayer(player, prefsMap) }))
+      .filter(({ view }) => view.visibleInRoster)
+      .map(({ player, view }) => ({
+        id: player.id,
+        name: view.displayLabel,
+        number: player.number,
+        position: player.position,
+        profileHref: view.profileAllowed ? `/giocatori/${player.id}` : null,
+      })),
     matches: teamMatches,
-    scorers: computeScorers(toStatEvents(teamEvents)),
-    cards: computeCards(toStatEvents(teamEvents)),
+    scorers: computeScorers(toStatEvents(teamEvents, prefsMap)),
+    cards: computeCards(toStatEvents(teamEvents, prefsMap)),
   };
 }
 
@@ -561,7 +595,8 @@ export async function getCupStats(slug: string): Promise<CupStatsData | null> {
         })),
       )
     : { attack: [], defense: [] };
-  const stats = resultsPublic ? toStatEvents(eventRows) : [];
+  const prefsMap = await prefsForPlayers(eventRows.map((row) => row.player));
+  const stats = resultsPublic ? toStatEvents(eventRows, prefsMap) : [];
   return {
     competition: toCupCompetition(loaded.competition, loaded.city),
     scorers: computeScorers(stats, 50),
@@ -670,17 +705,20 @@ export async function getMatchPage(idOrSlug: string): Promise<MatchPageData | nu
     .where(and(eq(matchEvents.matchId, row.match.id), isNull(matchEvents.deletedAt)))
     .orderBy(asc(matchEvents.minute), asc(matchEvents.createdAt));
 
+  const prefsMap = await prefsForPlayers(eventRows.map((item) => item.player));
   const events: MatchEventView[] = eventRows.map((item) => ({
     id: item.event.id,
     type: item.event.type,
     minute: item.event.minute,
     note: item.event.note,
     teamId: item.event.teamId,
-    playerName: publicPlayerName({
-      name: item.player?.name,
-      number: item.player?.number,
-      publicationConsent: item.player?.publicationConsent,
-    }),
+    playerName: item.player
+      ? publicPlayerName(
+          item.player,
+          prefsForExternalUser(prefsMap, item.player.externalUserId),
+          "event",
+        )
+      : "Giocatore",
     goalKind: item.event.goalKind,
     shootout: item.event.shootout,
   }));

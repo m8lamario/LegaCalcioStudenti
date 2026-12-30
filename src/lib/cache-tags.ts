@@ -32,4 +32,11 @@ export function liveMatchTag(id: string) {
   return `live:${id}`;
 }
 
+export function playerTag(id: string) {
+  return `player:${id}`;
+}
+
 export const liveActiveTag = "live:active";
+
+/** Immediate invalidation: next request blocks until fresh data. Do not use `"max"` SWR. */
+export const IMMEDIATE_CACHE_EXPIRE = { expire: 0 } as const;

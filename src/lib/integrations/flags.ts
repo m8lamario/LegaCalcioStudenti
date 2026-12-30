@@ -2,6 +2,11 @@ function flag(name: string): boolean {
   return process.env[name] === "true";
 }
 
+function envText(name: string): string | null {
+  const value = process.env[name]?.trim();
+  return value || null;
+}
+
 export function isLcsPassSyncEnabled(): boolean {
   return flag("LCS_PASS_SYNC_ENABLED");
 }
@@ -12,6 +17,70 @@ export function isLeonessaS2SEnabled(): boolean {
 
 export function isLeonessaWebhooksEnabled(): boolean {
   return flag("LEONESSA_WEBHOOKS_ENABLED");
+}
+
+export function isPiattaformaLcsEventsEnabled(): boolean {
+  return flag("PIATTAFORMA_LCS_EVENTS_ENABLED");
+}
+
+export function isPiattaformaLcsImportEnabled(): boolean {
+  return flag("PIATTAFORMA_LCS_IMPORT_ENABLED");
+}
+
+export function isPlayerAccountsEnabled(): boolean {
+  return flag("PLAYER_ACCOUNTS_ENABLED");
+}
+
+export function isPlayerProfilesEnabled(): boolean {
+  return flag("PLAYER_PROFILES_ENABLED");
+}
+
+export function isLeonessaRosterS2SEnabled(): boolean {
+  return flag("LEONESSA_ROSTER_S2S_ENABLED");
+}
+
+export function isLeonessaLiveCommandsEnabled(): boolean {
+  return flag("LEONESSA_LIVE_COMMANDS_ENABLED");
+}
+
+export function isLeonessaStaffLiveS2SEnabled(): boolean {
+  return flag("LEONESSA_STAFF_LIVE_S2S_ENABLED");
+}
+
+export function isLeonessaFantasyS2SEnabled(): boolean {
+  return flag("LEONESSA_FANTASY_S2S_ENABLED");
+}
+
+export function isOutboxRetryCronEnabled(): boolean {
+  return flag("OUTBOX_RETRY_CRON_ENABLED");
+}
+
+export function isLeonessaPrivacyWebhooksEnabled(): boolean {
+  return isLeonessaRosterS2SEnabled() && isLeonessaWebhooksEnabled();
+}
+
+export function piattaformaLcsBaseUrl(): string | null {
+  return envText("PIATTAFORMA_LCS_BASE_URL");
+}
+
+export function piattaformaLcsHmacSecret(): string | null {
+  return envText("PIATTAFORMA_LCS_HMAC_SECRET");
+}
+
+export function piattaformaLcsS2SSecret(): string | null {
+  return envText("PIATTAFORMA_LCS_S2S_SECRET") ?? piattaformaLcsHmacSecret();
+}
+
+export function piattaformaLcsS2SKeyId(): string | null {
+  return envText("PIATTAFORMA_LCS_S2S_KEY_ID");
+}
+
+export function isRosterImportUnblocked(): boolean {
+  return isPiattaformaLcsEventsEnabled() && isPiattaformaLcsImportEnabled();
+}
+
+export function isPublicPlayerProfilesUnblocked(): boolean {
+  return isPlayerProfilesEnabled() && isPiattaformaLcsEventsEnabled();
 }
 
 export function lcsPassBaseUrl(): string | null {
@@ -60,10 +129,22 @@ export function integrationFlagSnapshot() {
     lcsPassSync: isLcsPassSyncEnabled(),
     leonessaS2S: isLeonessaS2SEnabled(),
     leonessaWebhooks: isLeonessaWebhooksEnabled(),
+    piattaformaLcsEvents: isPiattaformaLcsEventsEnabled(),
+    piattaformaLcsImport: isPiattaformaLcsImportEnabled(),
+    playerAccounts: isPlayerAccountsEnabled(),
+    playerProfiles: isPlayerProfilesEnabled(),
+    leonessaRosterS2S: isLeonessaRosterS2SEnabled(),
+    leonessaLiveCommands: isLeonessaLiveCommandsEnabled(),
+    leonessaStaffLiveS2S: isLeonessaStaffLiveS2SEnabled(),
+    leonessaFantasyS2S: isLeonessaFantasyS2SEnabled(),
+    outboxRetryCron: isOutboxRetryCronEnabled(),
     lcsPassBaseUrlConfigured: Boolean(lcsPassBaseUrl()),
     lcsPassSecretConfigured: Boolean(lcsPassHmacSecret()),
     inboundSecretsConfigured: Boolean(inboundS2SSecrets()),
     leonessaWebhookUrlConfigured: Boolean(leonessaWebhookUrl()),
     leonessaWebhookSecretConfigured: Boolean(leonessaWebhookSecret()),
+    piattaformaLcsBaseUrlConfigured: Boolean(piattaformaLcsBaseUrl()),
+    piattaformaLcsSecretConfigured: Boolean(piattaformaLcsS2SSecret()),
+    piattaformaLcsKeyIdConfigured: Boolean(piattaformaLcsS2SKeyId()),
   };
 }

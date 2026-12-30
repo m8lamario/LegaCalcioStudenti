@@ -1,7 +1,7 @@
 "use server";
 
 import { put } from "@vercel/blob";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { visibleStatNote } from "@/data/homeData";
 import { getDb } from "@/db";
@@ -32,6 +32,8 @@ import {
   enqueueCancelledForDispatchedMatchdays,
   enqueueCompetitionWebhook,
   enqueueMatchdaysAfterPhaseKindChange,
+  enqueueLeonessaPlayerVisibilityUpdated,
+  enqueueLeonessaRosterUpdated,
   enqueueMatchdaysAfterVenueRename,
   enqueueMatchScheduleUpdated,
   enqueueMatchWebhook,
@@ -373,6 +375,8 @@ export async function savePlayer(form: FormData) {
   const [team] = await getDb()
     .select({
       cityId: competitions.cityId,
+      competitionId: competitions.id,
+      editionId: competitions.editionId,
     })
     .from(teams)
     .innerJoin(competitions, eq(teams.competitionId, competitions.id))
@@ -386,16 +390,64 @@ export async function savePlayer(form: FormData) {
     number: formString(form, "number") ? Number(formString(form, "number")) : null,
     position: formString(form, "position") || null,
     publicationConsent: form.get("publicationConsent") === "on",
+    updatedAt: new Date(),
   };
-  if (id) await getDb().update(players).set(values).where(eq(players.id, id));
-  else await getDb().insert(players).values(values);
+  let playerId = id;
+  let version = 1;
+  let visible = true;
+  if (id) {
+    const [updated] = await getDb()
+      .update(players)
+      .set({
+        ...values,
+        version: sql`${players.version} + 1`,
+      })
+      .where(eq(players.id, id))
+      .returning();
+    version = updated?.version ?? 1;
+    visible = Boolean(
+      updated &&
+        !updated.erasedAt &&
+        !updated.revokedAt &&
+        !updated.visibilityHold &&
+        (updated.importedAt == null && updated.registrationId == null
+          ? true
+          : updated.registrationStatus === "APPROVED" && updated.userLifecycle === "ACTIVE"),
+    );
+  } else {
+    const [created] = await getDb().insert(players).values(values).returning();
+    playerId = created?.id ?? id;
+    version = created?.version ?? 1;
+  }
   await writeAudit({
     userId: user.id,
     action: id ? "update" : "create",
     entity: "players",
-    entityId: id,
+    entityId: playerId,
     summary: `Salvato giocatore ${values.name}`,
   });
+  await revalidateCupById(team?.competitionId, {
+    teamIds: [teamId],
+    playerIds: playerId ? [playerId] : [],
+    immediate: true,
+  });
+  if (team?.competitionId && playerId) {
+    await enqueueLeonessaRosterUpdated(getDb(), {
+      competitionId: team.competitionId,
+      editionId: team.editionId,
+      teamIds: [teamId],
+      sourceVersion: version,
+    });
+    await enqueueLeonessaPlayerVisibilityUpdated(getDb(), {
+      playerId,
+      competitionId: team.competitionId,
+      teamId,
+      editionId: team.editionId,
+      visible,
+      version,
+    });
+    await deliverDueOutbox(10);
+  }
 }
 
 export async function saveMatch(form: FormData) {

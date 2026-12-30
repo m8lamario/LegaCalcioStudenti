@@ -81,6 +81,21 @@ const PLAYER_KEYS = [
   "playerOutId",
   "shirtNumber",
   "photo",
+  "externalUserId",
+  "external_user_id",
+  "registrationId",
+  "registration_id",
+  "eslMemberId",
+  "esl_member_id",
+  "email",
+  "firstName",
+  "lastName",
+  "displayName",
+  "consentFullSurname",
+  "consentPhoto",
+  "consentPublicProfile",
+  "consentStats",
+  "consentChannels",
 ] as const;
 
 export function sendableWindows(windows: MatchdayWindowInput[]): MatchdayWindowInput[] {

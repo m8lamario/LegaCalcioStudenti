@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { and, eq, gt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sessions, userCities, users } from "@/db/schema";
@@ -57,6 +58,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
+  await connection();
   const tokenHash = hashToken(token);
   const [row] = await getDb()
     .select({

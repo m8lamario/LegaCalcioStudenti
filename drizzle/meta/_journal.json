@@ -29,6 +29,13 @@
       "when": 1798372698175,
       "tag": "0003_giornate_finestre",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798630494074,
+      "tag": "0004_import_profili_consensi",
+      "breakpoints": true
     }
   ]
 }

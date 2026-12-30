@@ -63,6 +63,16 @@ export function jsonS2SError(error: S2SError): Response {
   });
 }
 
+export function jsonS2SServerError(code = "INTERNAL_ERROR"): Response {
+  return new Response(JSON.stringify({ error: { code } }), {
+    status: 500,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 export function jsonS2SOk(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
