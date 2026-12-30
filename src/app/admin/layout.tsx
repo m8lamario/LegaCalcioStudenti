@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -30,6 +31,7 @@ const LINKS = [
   { href: "/admin/impostazioni", label: "Impostazioni" },
   { href: "/admin/utenti", label: "Utenti" },
   { href: "/admin/integrazioni", label: "Integrazioni" },
+  { href: "/admin/import-rose", label: "Import rose" },
   { href: "/admin/registro", label: "Registro" },
 ];
 
@@ -46,6 +48,7 @@ export default function AdminLayout({
 }
 
 async function AuthedShell({ children }: { children: React.ReactNode }) {
+  await connection();
   const user = await getCurrentUser();
   if (!user) {
     return children;
@@ -65,7 +68,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
               );
             }
             if (user.role === "staff_citta") {
-              return !["/admin/utenti", "/admin/impostazioni"].includes(link.href);
+              return !["/admin/utenti", "/admin/impostazioni", "/admin/import-rose"].includes(link.href);
             }
             return true;
           }).map((link) => (

@@ -335,9 +335,13 @@ export const teams = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     logo: text("logo"),
+    externalTeamId: text("external_team_id"),
   },
   (table) => [
     uniqueIndex("teams_competition_slug_idx").on(table.competitionId, table.slug),
+    uniqueIndex("teams_competition_external_team_id_idx")
+      .on(table.competitionId, table.externalTeamId)
+      .where(sql`${table.externalTeamId} is not null`),
     index("teams_competition_idx").on(table.competitionId),
     index("teams_school_idx").on(table.schoolId),
     index("teams_group_idx").on(table.groupId),
@@ -355,8 +359,48 @@ export const players = pgTable(
     number: integer("number"),
     position: text("position"),
     publicationConsent: boolean("publication_consent").notNull().default(false),
+    externalUserId: text("external_user_id"),
+    eslMemberId: text("esl_member_id"),
+    registrationId: text("registration_id"),
+    editionId: text("edition_id"),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    displayName: text("display_name"),
+    rosterRole: text("roster_role"),
+    eligibility: text("eligibility"),
+    registrationStatus: text("registration_status"),
+    userLifecycle: text("user_lifecycle"),
+    sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }),
+    importedAt: timestamp("imported_at", { withTimezone: true }),
+    importAckedAt: timestamp("import_acked_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    erasedAt: timestamp("erased_at", { withTimezone: true }),
+    visibilityHold: boolean("visibility_hold").notNull().default(false),
+    consentFullSurname: boolean("consent_full_surname").notNull().default(false),
+    consentPhoto: boolean("consent_photo").notNull().default(false),
+    consentPublicProfile: boolean("consent_public_profile").notNull().default(false),
+    consentStats: boolean("consent_stats").notNull().default(false),
+    consentChannels: boolean("consent_channels").notNull().default(false),
+    majorityState: text("majority_state"),
+    photoBlobUrl: text("photo_blob_url"),
+    photoBlobPathname: text("photo_blob_pathname"),
+    version: integer("version").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("players_team_idx").on(table.teamId)],
+  (table) => [
+    index("players_team_idx").on(table.teamId),
+    index("players_external_user_id_idx").on(table.externalUserId),
+    index("players_registration_id_idx").on(table.registrationId),
+    index("players_edition_id_idx").on(table.editionId),
+    uniqueIndex("players_team_registration_id_idx")
+      .on(table.teamId, table.registrationId)
+      .where(sql`${table.registrationId} is not null`),
+    uniqueIndex("players_edition_external_user_id_idx")
+      .on(table.editionId, table.externalUserId)
+      .where(
+        sql`${table.externalUserId} is not null and ${table.erasedAt} is null and ${table.revokedAt} is null`,
+      ),
+  ],
 );
 
 export const matches = pgTable(
@@ -608,6 +652,8 @@ export const liveCommands = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     kind: text("kind").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    payloadHash: text("payload_hash"),
+    leonessaStaffId: text("leonessa_staff_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("live_commands_match_idx").on(table.matchId)],
@@ -779,6 +825,233 @@ export const sessions = pgTable(
   (table) => [
     uniqueIndex("sessions_token_hash_idx").on(table.tokenHash),
     index("sessions_user_idx").on(table.userId),
+  ],
+);
+
+export const importedStaff = pgTable(
+  "imported_staff",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    editionId: text("edition_id"),
+    externalUserId: text("external_user_id"),
+    eslMemberId: text("esl_member_id"),
+    registrationId: text("registration_id"),
+    displayName: text("display_name"),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    rosterRole: text("roster_role"),
+    eligibility: text("eligibility"),
+    registrationStatus: text("registration_status"),
+    userLifecycle: text("user_lifecycle"),
+    visibilityHold: boolean("visibility_hold").notNull().default(true),
+    consentFullSurname: boolean("consent_full_surname").notNull().default(false),
+    consentPhoto: boolean("consent_photo").notNull().default(false),
+    consentPublicProfile: boolean("consent_public_profile").notNull().default(false),
+    consentStats: boolean("consent_stats").notNull().default(false),
+    consentChannels: boolean("consent_channels").notNull().default(false),
+    importedAt: timestamp("imported_at", { withTimezone: true }),
+    importAckedAt: timestamp("import_acked_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    erasedAt: timestamp("erased_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("imported_staff_registration_id_idx")
+      .on(table.registrationId)
+      .where(sql`${table.registrationId} is not null`),
+    index("imported_staff_competition_idx").on(table.competitionId),
+    index("imported_staff_team_idx").on(table.teamId),
+    index("imported_staff_external_user_id_idx").on(table.externalUserId),
+    index("imported_staff_edition_idx").on(table.editionId),
+  ],
+);
+
+export const ecosystemEventCursors = pgTable(
+  "ecosystem_event_cursors",
+  {
+    scope: text("scope").notNull(),
+    scopeId: text("scope_id").notNull(),
+    lastSourceVersion: integer("last_source_version").notNull().default(0),
+    erased: boolean("erased").notNull().default(false),
+    cacheInvalidatedAt: timestamp("cache_invalidated_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.scope, table.scopeId] }),
+    check("ecosystem_event_cursors_scope", sql`${table.scope} in ('registration', 'user')`),
+  ],
+);
+
+export const pendingBlobDeletions = pgTable("pending_blob_deletions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  blobUrl: text("blob_url").notNull(),
+  pathname: text("pathname"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const rosterImportRuns = pgTable(
+  "roster_import_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    editionId: text("edition_id"),
+    externalTeamId: text("external_team_id"),
+    includeStaff: boolean("include_staff").notNull().default(false),
+    status: text("status").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    errorSummary: text("error_summary"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("roster_import_runs_competition_idx").on(table.competitionId),
+    index("roster_import_runs_team_idx").on(table.teamId),
+  ],
+);
+
+export const rosterImportItems = pgTable(
+  "roster_import_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => rosterImportRuns.id, { onDelete: "cascade" }),
+    registrationId: text("registration_id"),
+    playerId: uuid("player_id").references(() => players.id, { onDelete: "set null" }),
+    importedStaffId: uuid("imported_staff_id").references(() => importedStaff.id, {
+      onDelete: "set null",
+    }),
+    displayName: text("display_name"),
+    rosterRole: text("roster_role"),
+    jerseyNumber: integer("jersey_number"),
+    status: text("status").notNull(),
+    rejectReason: text("reject_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("roster_import_items_run_idx").on(table.runId),
+    index("roster_import_items_registration_idx").on(table.registrationId),
+  ],
+);
+
+export const playerAccounts = pgTable(
+  "player_accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    email: text("email").notNull(),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("player_accounts_email_idx").on(table.email)],
+);
+
+export const playerLoginRequests = pgTable(
+  "player_login_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    playerAccountId: uuid("player_account_id")
+      .notNull()
+      .references(() => playerAccounts.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    status: loginRequestStatusEnum("status").notNull().default("pending"),
+    ip: text("ip"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("player_login_requests_token_hash_idx").on(table.tokenHash),
+    index("player_login_requests_account_idx").on(table.playerAccountId),
+    index("player_login_requests_email_idx").on(table.email),
+  ],
+);
+
+export const playerSessions = pgTable(
+  "player_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    playerAccountId: uuid("player_account_id")
+      .notNull()
+      .references(() => playerAccounts.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("player_sessions_token_hash_idx").on(table.tokenHash),
+    index("player_sessions_account_idx").on(table.playerAccountId),
+  ],
+);
+
+export const playerAccountLinks = pgTable(
+  "player_account_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    playerAccountId: uuid("player_account_id")
+      .notNull()
+      .references(() => playerAccounts.id, { onDelete: "cascade" }),
+    externalUserId: text("external_user_id").notNull(),
+    editionId: text("edition_id"),
+    status: text("status").notNull(),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("player_account_links_account_linked_idx")
+      .on(table.playerAccountId)
+      .where(sql`${table.status} = 'linked'`),
+    uniqueIndex("player_account_links_external_user_linked_idx")
+      .on(table.externalUserId)
+      .where(sql`${table.status} = 'linked'`),
+    index("player_account_links_account_idx").on(table.playerAccountId),
+    index("player_account_links_external_user_idx").on(table.externalUserId),
+  ],
+);
+
+export const playerPreferences = pgTable("player_preferences", {
+  playerAccountId: uuid("player_account_id")
+    .primaryKey()
+    .references(() => playerAccounts.id, { onDelete: "cascade" }),
+  showPublicProfile: boolean("show_public_profile").notNull().default(false),
+  showStats: boolean("show_stats").notNull().default(false),
+  showPhoto: boolean("show_photo").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const leonessaStaffActors = pgTable(
+  "leonessa_staff_actors",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    leonessaStaffId: text("leonessa_staff_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    label: text("label"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("leonessa_staff_actors_staff_id_idx").on(table.leonessaStaffId),
+    uniqueIndex("leonessa_staff_actors_user_active_idx")
+      .on(table.userId)
+      .where(sql`${table.revokedAt} is null`),
   ],
 );
 

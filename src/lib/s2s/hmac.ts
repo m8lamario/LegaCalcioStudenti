@@ -7,6 +7,14 @@ export const HMAC_BODY_MAX_BYTES = 16 * 1024;
 export const LCS_PASS_MATCHDAY_BODY_MAX_BYTES = 64 * 1024;
 export const LCS_SERVICE_ID = "lega-calcio-studenti";
 export const LEONESSA_SERVICE_ID = "leonessa-app";
+export const PIATTAFORMA_LCS_SERVICE_ID = "piattaforma-lcs";
+
+export const S2S_SERVICE_IDS = [LEONESSA_SERVICE_ID, PIATTAFORMA_LCS_SERVICE_ID] as const;
+export type S2SServiceId = (typeof S2S_SERVICE_IDS)[number];
+
+export function isKnownS2SServiceId(value: string): value is S2SServiceId {
+  return (S2S_SERVICE_IDS as readonly string[]).includes(value);
+}
 
 export function sha256Hex(data: Buffer | string): string {
   return createHash("sha256").update(data).digest("hex");

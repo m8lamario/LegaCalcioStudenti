@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getCurrentUser, type SessionUser } from "@/lib/auth/session";
 
 export async function requireUser(): Promise<SessionUser> {
+  await connection();
   const user = await getCurrentUser();
   if (!user) {
     redirect("/admin/login");

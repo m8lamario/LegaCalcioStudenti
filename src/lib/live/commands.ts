@@ -94,6 +94,7 @@ function clockColumns(clock: ReturnType<typeof clockFromMatch>, status: typeof m
 export async function applyLiveCommand(
   user: CityScopedUser & { id: string },
   raw: unknown,
+  extras?: { payloadHash?: string; leonessaStaffId?: string },
 ) {
   const command = commandSchema.parse(raw);
   const db = getDb();
@@ -121,6 +122,22 @@ export async function applyLiveCommand(
   }
 
   const applied = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(liveCommands)
+      .where(eq(liveCommands.clientId, command.clientId))
+      .limit(1);
+    if (existing) {
+      if (
+        extras?.payloadHash &&
+        existing.payloadHash &&
+        existing.payloadHash !== extras.payloadHash
+      ) {
+        return { conflict: true as const, duplicate: false as const, sportEventId: null };
+      }
+      return { duplicate: true as const, sportEventId: null };
+    }
+
     const inserted = await tx
       .insert(liveCommands)
       .values({
@@ -129,6 +146,8 @@ export async function applyLiveCommand(
         userId: user.id,
         kind: command.kind,
         payload: command.payload ?? {},
+        payloadHash: extras?.payloadHash ?? null,
+        leonessaStaffId: extras?.leonessaStaffId ?? null,
       })
       .onConflictDoNothing()
       .returning({ clientId: liveCommands.clientId });
@@ -250,6 +269,10 @@ export async function applyLiveCommand(
 
     return { duplicate: false as const, match, kind: command.kind, didMutate, sportEventId };
   });
+
+  if ("conflict" in applied && applied.conflict) {
+    return { ok: false as const, status: 409, error: "IDEMPOTENCY_CONFLICT" };
+  }
 
   if (!applied.duplicate) {
     await writeAudit({

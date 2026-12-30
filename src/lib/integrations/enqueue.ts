@@ -331,6 +331,80 @@ export async function enqueueMatchdaysAfterVenueRename(db: Executor, venueId: st
   }
 }
 
+export async function enqueueLeonessaRosterUpdated(
+  db: Executor,
+  input: {
+    competitionId: string;
+    editionId: string | null;
+    teamIds: string[];
+    sourceVersion?: number | null;
+  },
+) {
+  return enqueueLeonessa(db, {
+    kind: "roster.updated",
+    aggregateType: "competition",
+    aggregateId: input.competitionId,
+    sourceVersion: input.sourceVersion ?? null,
+    competitionId: input.competitionId,
+    editionId: input.editionId,
+    data: { competitionId: input.competitionId, teamIds: input.teamIds },
+  });
+}
+
+export async function enqueueLeonessaPlayerVisibilityUpdated(
+  db: Executor,
+  input: {
+    playerId: string;
+    competitionId: string;
+    teamId: string;
+    editionId: string | null;
+    visible: boolean;
+    version: number;
+  },
+) {
+  return enqueueLeonessa(db, {
+    kind: "player.visibility_updated",
+    aggregateType: "player",
+    aggregateId: input.playerId,
+    sourceVersion: input.version,
+    competitionId: input.competitionId,
+    editionId: input.editionId,
+    data: {
+      playerId: input.playerId,
+      competitionId: input.competitionId,
+      teamId: input.teamId,
+      visible: input.visible,
+      version: input.version,
+    },
+  });
+}
+
+export async function enqueueLeonessaPlayerErased(
+  db: Executor,
+  input: {
+    playerId: string;
+    competitionId: string;
+    teamId: string;
+    editionId: string | null;
+    version: number;
+  },
+) {
+  return enqueueLeonessa(db, {
+    kind: "player.erased",
+    aggregateType: "player",
+    aggregateId: input.playerId,
+    sourceVersion: input.version,
+    competitionId: input.competitionId,
+    editionId: input.editionId,
+    data: {
+      playerId: input.playerId,
+      competitionId: input.competitionId,
+      teamId: input.teamId,
+      version: input.version,
+    },
+  });
+}
+
 export async function bumpMatchVersion(db: Executor, matchId: string) {
   const [updated] = await db
     .update(matches)

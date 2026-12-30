@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CupAwaiting } from "@/components/CupPage/CupAwaiting";
 import { CupSubpage } from "@/components/CupPage/CupSubpage";
@@ -7,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd/JsonLd";
 import styles from "@/components/CupPage/CupPage.module.css";
 import { CUP_AWAITING } from "@/data/cupAwaiting";
 import { sportsTeamJsonLd } from "@/lib/jsonLd";
+import { isPublicPlayerProfilesUnblocked } from "@/lib/integrations/flags";
 import { getCupTeamPage, getPublishedTeamParams } from "@/lib/queries/cup";
 import { pageMetadata } from "@/lib/seo";
 
@@ -56,7 +58,11 @@ export default async function CupTeamPage({ params }: Props) {
             {data.players.map((player) => (
               <li key={player.id}>
                 {player.number != null ? `${player.number} · ` : ""}
-                {player.name}
+                {isPublicPlayerProfilesUnblocked() && player.profileHref ? (
+                  <Link href={player.profileHref}>{player.name}</Link>
+                ) : (
+                  player.name
+                )}
                 {player.position ? ` · ${player.position}` : ""}
               </li>
             ))}
