@@ -46,6 +46,7 @@ export function LiveMatchClient({
   }, []);
 
   useEffect(() => {
+    if (snapshot.status !== "live") return;
     const sub = defaultLiveSubscriber();
     return sub.subscribe(`/api/live/snapshot/${matchId}`, (data) => {
       const next = data as LiveSnapshot;
@@ -59,7 +60,7 @@ export function LiveMatchClient({
       setSnapshot(next);
       setReceivedAt(Date.now());
     });
-  }, [matchId]);
+  }, [matchId, snapshot.status]);
 
   const minute = displayMinute(
     snapshot.clock,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "@/db";
 import { competitions, players, schools, teams } from "@/db/schema";
 import { playerTag } from "@/lib/cache-tags";
@@ -29,6 +29,7 @@ export async function generateStaticParams() {
 
 async function loadPublicPlayer(playerId: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(playerTag(playerId));
   if (!isPublicPlayerProfilesUnblocked()) return null;
   const [row] = await getDb()

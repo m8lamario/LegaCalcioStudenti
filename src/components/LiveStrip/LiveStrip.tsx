@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { displayMinute, estimatedServerNow } from "@/lib/live/clock";
-import { defaultLiveSubscriber } from "@/lib/live/subscriber";
+import { createPollingSubscriber } from "@/lib/live/subscriber";
 import type { LiveActiveItem } from "@/lib/live/types";
 import styles from "./LiveStrip.module.css";
+
+const LIVE_POLL_MS = 4_000;
+const IDLE_POLL_MS = 60_000;
 
 export function LiveStrip({
   competitionId,
@@ -21,14 +24,16 @@ export function LiveStrip({
     return () => window.clearInterval(timer);
   }, []);
 
+  const pollMs = items.length === 0 ? IDLE_POLL_MS : LIVE_POLL_MS;
+
   useEffect(() => {
-    const sub = defaultLiveSubscriber();
+    const sub = createPollingSubscriber(pollMs);
     return sub.subscribe("/api/live/active", (data) => {
       const payload = data as { matches?: LiveActiveItem[] };
       setItems(payload.matches ?? []);
       setReceivedAt(Date.now());
     });
-  }, []);
+  }, [pollMs]);
 
   const visible = competitionId
     ? items.filter((item) => item.competitionId === competitionId)

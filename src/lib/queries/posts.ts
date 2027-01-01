@@ -1,4 +1,4 @@
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { competitions, posts } from "@/db/schema";
@@ -7,6 +7,7 @@ import { cacheTags } from "@/lib/cache-tags";
 
 export async function getPublishedPosts(): Promise<CupBlogPost[]> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.posts, cacheTags.competitions);
 
   const rows = await getDb()
@@ -26,6 +27,7 @@ export async function getPublishedPostsByCompetition(
   competitionSlug: string,
 ): Promise<CupBlogPost[]> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.posts, cacheTags.competitions);
 
   const rows = await getDb()
@@ -46,6 +48,7 @@ export async function getPublishedPost(
   postSlug: string,
 ): Promise<CupBlogPost | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.posts, cacheTags.competitions);
 
   const [row] = await getDb()
@@ -70,6 +73,7 @@ export async function getPublishedPost(
 
 export async function getCompetitionSlugsWithPosts(): Promise<string[]> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.posts, cacheTags.competitions);
 
   const rows = await getDb()

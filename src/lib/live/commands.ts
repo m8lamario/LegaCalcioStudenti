@@ -368,7 +368,7 @@ export async function applyLiveCommand(
 
   const snapshot = await loadLiveSnapshot(command.matchId);
   try {
-    revalidateLive(command.matchId);
+    revalidateLive(command.matchId, true);
     if (!applied.duplicate) {
       const closed = applied.kind === "clock.finish" && applied.didMutate;
       const started = applied.kind === "clock.start" && applied.didMutate;
@@ -379,6 +379,7 @@ export async function applyLiveCommand(
           teamIds: [context.match.homeTeamId, context.match.awayTeamId].filter(
             Boolean,
           ) as string[],
+          immediate: true,
         });
       } else {
         await revalidateCupById(context.competition.id, { matchId: command.matchId });
