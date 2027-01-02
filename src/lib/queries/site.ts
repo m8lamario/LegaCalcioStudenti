@@ -1,4 +1,4 @@
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { homeBlocks, siteSettings } from "@/db/schema";
@@ -107,6 +107,7 @@ function contactChannelsFromBlocks(
 
 export async function getHomePageContent(): Promise<HomePageContent> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.home, cacheTags.site, cacheTags.competitions, cacheTags.partners);
 
   const db = getDb();
@@ -170,6 +171,7 @@ export async function getCompetitionBySlug(slug: string): Promise<LocalCompetiti
 
 export async function getSiteMotto(): Promise<string> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.site);
 
   const [row] = await getDb()

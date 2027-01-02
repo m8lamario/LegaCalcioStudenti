@@ -1,4 +1,4 @@
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sponsorSlots, sponsors, type SponsorPlacement } from "@/db/schema";
@@ -26,6 +26,7 @@ export async function getActiveSponsorSlots(
   competitionId?: string | null,
 ): Promise<ActiveSponsorSlot[]> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.partners);
   if (competitionId) cacheTag(`cup-sponsors:${competitionId}`);
 

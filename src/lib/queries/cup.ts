@@ -1,4 +1,4 @@
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -338,6 +338,7 @@ function visibleBlocksFromRows(
 
 export async function getCupPageData(slug: string): Promise<CupPageData | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), standingsTag(slug), cacheTags.competitions, cacheTags.posts);
 
   const loaded = await loadCompetition(slug);
@@ -450,6 +451,7 @@ export async function getCupPageData(slug: string): Promise<CupPageData | null> 
 
 export async function getCupMatches(slug: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
@@ -477,6 +479,7 @@ export async function getCupMatches(slug: string) {
 
 export async function getCupStandingsPage(slug: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), standingsTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
@@ -493,6 +496,7 @@ export async function getCupStandingsPage(slug: string) {
 
 export async function getCupTeams(slug: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
@@ -517,6 +521,7 @@ export async function getCupTeamPage(
   teamSlug: string,
 ): Promise<CupTeamPageData | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(
     teamTag(competitionSlug, teamSlug),
     cupTag(competitionSlug),
@@ -574,6 +579,7 @@ export async function getCupTeamPage(
 
 export async function getCupStats(slug: string): Promise<CupStatsData | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), standingsTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
@@ -608,6 +614,7 @@ export async function getCupStats(slug: string): Promise<CupStatsData | null> {
 
 export async function getCupStaff(slug: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), cacheTags.competitions);
   const loaded = await loadCompetition(slug);
   if (!loaded) return null;
@@ -624,6 +631,7 @@ export async function getCupStaff(slug: string) {
 
 export async function getCupInfo(slug: string) {
   "use cache";
+  cacheLife("max");
   cacheTag(cupTag(slug), cacheTags.competitions);
   const data = await getCupPageData(slug);
   if (!data) return null;
@@ -637,27 +645,33 @@ export async function getCupInfo(slug: string) {
   };
 }
 
-export async function matchExists(idOrSlug: string) {
-  const db = getDb();
-  if (isUuid(idOrSlug)) {
-    const [byId] = await db
-      .select({ id: matches.id })
-      .from(matches)
-      .where(eq(matches.id, idOrSlug))
-      .limit(1);
-    if (byId) return true;
-  }
-  const [bySlug] = await db
-    .select({ id: matches.id })
+export async function getKnownMatchKeys(): Promise<string[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(cacheTags.competitions);
+  const rows = await getDb()
+    .select({
+      id: matches.id,
+      legacySlug: matches.legacySlug,
+      slug: competitions.slug,
+    })
     .from(matches)
-    .where(eq(matches.legacySlug, idOrSlug))
-    .limit(1);
-  return Boolean(bySlug);
+    .innerJoin(competitions, eq(matches.competitionId, competitions.id))
+    .where(eq(competitions.status, "published"));
+  return rows
+    .filter((row) => hasPublicCupResults(row.slug))
+    .flatMap((row) => (row.legacySlug ? [row.id, row.legacySlug] : [row.id]));
 }
 
 export async function getMatchPage(idOrSlug: string): Promise<MatchPageData | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(matchTag(idOrSlug), cacheTags.competitions);
+
+  const knownMatchKeys = new Set(await getKnownMatchKeys());
+  if (!knownMatchKeys.has(idOrSlug)) {
+    return null;
+  }
 
   const db = getDb();
   const where = isUuid(idOrSlug)
@@ -732,6 +746,7 @@ export async function getMatchPage(idOrSlug: string): Promise<MatchPageData | nu
 
 export async function getSchoolPage(slug: string): Promise<SchoolPageData | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(schoolTag(slug), cacheTags.competitions);
   const [schoolRow] = await getDb()
     .select({ school: schools, city: cities })
@@ -765,6 +780,7 @@ export async function getSchoolPage(slug: string): Promise<SchoolPageData | null
 
 export async function getPublishedMatchParams() {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
   const rows = await getDb()
     .select({
@@ -786,6 +802,7 @@ export async function getPublishedMatchParams() {
 
 export async function getPublishedTeamParams() {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
   const rows = await getDb()
     .select({ competitionSlug: competitions.slug, teamSlug: teams.slug })
@@ -797,6 +814,7 @@ export async function getPublishedTeamParams() {
 
 export async function getPublishedSchoolParams() {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
   const rows = await getDb()
     .selectDistinct({ slug: schools.slug })
@@ -809,6 +827,7 @@ export async function getPublishedSchoolParams() {
 
 export async function getPublishedCupSlugs() {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
   const rows = await getDb()
     .select({ slug: competitions.slug })

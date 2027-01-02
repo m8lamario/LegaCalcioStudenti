@@ -1,10 +1,16 @@
 import type { MetadataRoute } from "next";
+import { cacheLife, cacheTag } from "next/cache";
 import { getCupBlogHref } from "@/data/cupBlog";
+import { cacheTags } from "@/lib/cache-tags";
 import { getPublishedPosts } from "@/lib/queries/posts";
 import { getSitemapCupPaths } from "@/lib/queries/cup";
 import { absoluteUrl } from "@/lib/seo";
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(cacheTags.competitions, cacheTags.posts);
+
   const [cupPaths, posts] = await Promise.all([
     getSitemapCupPaths(),
     getPublishedPosts(),
@@ -28,4 +34,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: absoluteUrl(path),
     lastModified: new Date(),
   }));
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  return getSitemapEntries();
 }

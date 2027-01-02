@@ -1,8 +1,10 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { cities, competitions, matchEvents, matches, players, teams } from "@/db/schema";
 import { hasPublicCupResults } from "@/data/cupAwaiting";
+import { liveActiveTag } from "@/lib/cache-tags";
 import { publicPlayerName } from "@/lib/player-name";
 import {
   loadPreferencesByExternalUserIds,
@@ -144,8 +146,15 @@ export async function loadLiveActive(): Promise<LiveActiveItem[]> {
   });
 }
 
+async function getCachedLiveActive(): Promise<LiveActiveItem[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(liveActiveTag);
+  return loadLiveActive();
+}
+
 export async function getLiveActive() {
-  return rememberLive(LIVE_ACTIVE_CACHE_KEY, loadLiveActive);
+  return rememberLive(LIVE_ACTIVE_CACHE_KEY, getCachedLiveActive);
 }
 
 export async function loadMatchCityId(matchId: string) {

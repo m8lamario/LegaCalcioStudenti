@@ -25,7 +25,7 @@ import {
   venues,
 } from "@/db/schema";
 import { writeAudit } from "@/lib/admin/audit";
-import { revalidateCupById, revalidatePublic } from "@/lib/admin/revalidate";
+import { revalidateCupById, revalidateLive, revalidatePublic } from "@/lib/admin/revalidate";
 import { assertAdmin, assertCityAccess, assertContentAccess, requireUser } from "@/lib/auth/guards";
 import { deliverDueOutbox } from "@/lib/integrations/deliver";
 import {
@@ -550,7 +550,9 @@ export async function saveMatch(form: FormData) {
   await revalidateCupById(competitionId, {
     matchId,
     teamIds: [values.homeTeamId, values.awayTeamId].filter(Boolean) as string[],
+    immediate: values.status === "live" || values.status === "finished",
   });
+  if (matchId) revalidateLive(matchId, true);
   await deliverDueOutbox(10);
 }
 

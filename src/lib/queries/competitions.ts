@@ -1,4 +1,4 @@
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cities, competitions } from "@/db/schema";
@@ -7,6 +7,7 @@ import { getLocalCompetition, type LocalCompetition } from "@/data/homeData";
 
 export async function getCompetitionsWithCities(): Promise<LocalCompetition[]> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
 
   const rows = await getDb()
@@ -27,6 +28,7 @@ export async function getCompetitionWithCity(
   slug: string,
 ): Promise<LocalCompetition | null> {
   "use cache";
+  cacheLife("max");
   cacheTag(cacheTags.competitions);
 
   const [row] = await getDb()

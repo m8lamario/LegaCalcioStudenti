@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd/JsonLd";
 import { MatchCard } from "@/components/CupPage/MatchCard";
 import { LiveMatchClient } from "@/components/LiveMatch/LiveMatchClient";
 import { SponsorSlot } from "@/components/SponsorSlot/SponsorSlot";
 import styles from "@/components/CupPage/CupPage.module.css";
+import type { MatchEventView } from "@/lib/cup-types";
 import { matchSportsEventJsonLd } from "@/lib/jsonLd";
 import { loadLiveSnapshot } from "@/lib/live/snapshot";
 import { getMatchPage, getPublishedMatchParams } from "@/lib/queries/cup";
@@ -15,6 +16,14 @@ import { pageMetadata } from "@/lib/seo";
 interface Props {
   params: Promise<{ id: string }>;
 }
+
+const EVENT_LABEL: Record<MatchEventView["type"], string> = {
+  goal: "Gol",
+  yellow_card: "Giallo",
+  red_card: "Rosso",
+  substitution: "Cambio",
+  note: "Nota",
+};
 
 export async function generateStaticParams() {
   return getPublishedMatchParams();
@@ -48,10 +57,41 @@ async function LiveBlock({
   return <LiveMatchClient matchId={matchId} initial={snapshot} />;
 }
 
+function StaticMatchBlock({
+  fallbackScore,
+  events,
+}: {
+  fallbackScore: string;
+  events: MatchEventView[];
+}) {
+  return (
+    <>
+      <p className={styles.score}>{fallbackScore}</p>
+      {events.length > 0 ? (
+        <>
+          <h2 className={styles.cardTitle}>Cronaca eventi</h2>
+          <ol className={styles.events}>
+            {events.map((event) => (
+              <li key={event.id}>
+                {event.minute != null ? `${event.minute}' · ` : ""}
+                {EVENT_LABEL[event.type]}
+                {event.goalKind === "own_goal" ? " (autogol)" : ""}
+                {event.goalKind === "penalty" ? " (rigore)" : ""}
+                {event.shootout ? " dcr" : ""} · {event.playerName}
+                {event.note ? ` · ${event.note}` : ""}
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export default async function MatchPage({ params }: Props) {
   const { id } = await params;
   const data = await getMatchPage(id);
-  if (!data) notFound();
+  if (!data) permanentRedirect("/#competizioni");
 
   const home = data.match.homeTeam?.name ?? "TBD";
   const away = data.match.awayTeam?.name ?? "TBD";
@@ -82,9 +122,13 @@ export default async function MatchPage({ params }: Props) {
           <h1 className={styles.sectionTitle}>
             {home} vs {away}
           </h1>
-          <Suspense fallback={<p className={styles.score}>{fallbackScore}</p>}>
-            <LiveBlock matchId={data.match.id} fallbackScore={fallbackScore} />
-          </Suspense>
+          {data.match.status === "live" ? (
+            <Suspense fallback={<p className={styles.score}>{fallbackScore}</p>}>
+              <LiveBlock matchId={data.match.id} fallbackScore={fallbackScore} />
+            </Suspense>
+          ) : (
+            <StaticMatchBlock fallbackScore={fallbackScore} events={data.events} />
+          )}
           <p className={styles.muted}>
             {data.match.roundLabel}
             {data.match.venueName ? ` · ${data.match.venueName}` : ""}
