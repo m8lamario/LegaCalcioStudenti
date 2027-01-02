@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Public pages are already prerendered/cached with all OG/Twitter meta in
+  // <head>. Next.js' default htmlLimitedBots list forces a dynamic
+  // `private, no-store` render that bypasses the CDN and wakes Neon on every
+  // facebookexternalhit / social-bot hit. /.^/ never matches (`.` then start)
+  // but has a non-empty .source, so Next.js does not restore the default list.
+  htmlLimitedBots: /.^/,
   experimental: {
     agentUpgrade: "security",
   },
